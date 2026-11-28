@@ -179,7 +179,7 @@
 
         /* MOBILE BOTTOM NAV */
         .mobile-bottom-nav {
-            display: none;
+            display: none !important;
             position: fixed;
             bottom: 0;
             left: 0;
@@ -228,7 +228,7 @@
             border-radius: 2px;
         }
         @media (max-width: 768px) {
-            .mobile-bottom-nav { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+            .mobile-bottom-nav { display: flex !important; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
         }
     </style>
 </head>
