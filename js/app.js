@@ -522,12 +522,6 @@
             });
         });
 
-        const authIntent = new URLSearchParams(window.location.search).get('auth');
-        if (authIntent === 'login' || authIntent === 'register') {
-            openAuthModal(authIntent);
-            history.replaceState(null, '', window.location.pathname);
-        }
-
         // Login
         safeOn(loginForm, 'submit', async function(e) {
             e.preventDefault();
@@ -3658,6 +3652,13 @@
         loadPromoBanners();
         loadTestimonials();
         updateUI();
+
+        const authIntent = new URLSearchParams(window.location.search).get('auth');
+        if (authIntent === 'login' || authIntent === 'register') {
+            openAuthModal(authIntent);
+            history.replaceState(null, '', window.location.pathname);
+        }
+
         console.log('🚀 Trendy_Wardrobe – All features fixed & extended');
         console.log('📡 API:', API_URL);
 
