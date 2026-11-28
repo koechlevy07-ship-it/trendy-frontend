@@ -26,7 +26,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Great+Vibes&family=Oswald:wght@400;700&family=Poppins:wght@300;400;500;600;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
     <noscript><link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Great+Vibes&family=Oswald:wght@400;700&family=Poppins:wght@300;400;500;600;700;900&display=swap" rel="stylesheet" /></noscript>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" media="print" onload="this.media='all'" />
-    <link rel="stylesheet" href="/css/styles.css?v=43" />
+    <link rel="stylesheet" href="/css/styles.css?v=44" />
     <link rel="stylesheet" href="/css/checkout.css" />
 </head>
 <body>
@@ -557,7 +557,18 @@
     <!-- TOAST -->
     <div class="toast" id="toast"><span id="toastMessage"></span><span class="toast-close" id="toastClose">&times;</span></div>
 
-    <script src="/js/image-utils.js?v=43"></script>
+    <!-- MOBILE BOTTOM NAV -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" style="display:none;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--border-light);z-index:9999;padding:6px 0 env(safe-area-inset-bottom, 6px);box-shadow:0 -2px 8px rgba(0,0,0,0.08);" aria-label="Mobile navigation">
+        <div style="display:flex;justify-content:space-around;align-items:center;width:100%;">
+            <button data-nav="home" onclick="window.location.href='/'" aria-label="Home" style="position:relative;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:8px 0;color:var(--text-secondary);font-size:0.6rem;flex:1;min-height:44px;"><i class="fas fa-home" style="font-size:1.15rem;"></i><span>Home</span></button>
+            <button data-nav="shop" onclick="window.location.href='/#products'" aria-label="Shop" style="position:relative;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:8px 0;color:var(--text-secondary);font-size:0.6rem;flex:1;min-height:44px;"><i class="fas fa-th-large" style="font-size:1.15rem;"></i><span>Shop</span></button>
+            <button data-nav="cart" onclick="window.location.href='/cart.html'" aria-label="Cart" style="position:relative;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:8px 0;color:var(--text-secondary);font-size:0.6rem;flex:1;min-height:44px;"><i class="fas fa-shopping-bag" style="font-size:1.15rem;"></i><span class="badge" id="mobileCartBadge" style="position:absolute;top:4px;right:calc(50% - 18px);display:none;"></span><span>Cart</span></button>
+            <button data-nav="wishlist" onclick="window.location.href='/wishlist.html'" aria-label="Wishlist" style="position:relative;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:8px 0;color:var(--text-secondary);font-size:0.6rem;flex:1;min-height:44px;"><i class="fas fa-heart" style="font-size:1.15rem;"></i><span id="mobileWishlistBadge" style="position:absolute;top:4px;right:calc(50% - 18px);background:#D81B60;color:#fff;font-size:0.55rem;min-width:14px;height:14px;border-radius:50%;display:none;align-items:center;justify-content:center;font-weight:700;"></span><span>Wishlist</span></button>
+            <button data-nav="account" onclick="window.location.href='/account.html'" aria-label="Account" style="position:relative;background:none;border:none;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;padding:8px 0;color:var(--text-secondary);font-size:0.6rem;flex:1;min-height:44px;"><i class="fas fa-user" style="font-size:1.15rem;"></i><span>Account</span></button>
+        </div>
+    </nav>
+
+    <script src="/js/image-utils.js?v=44"></script>
     <script src="/js/checkout.js"></script>
 </body>
 </html>
