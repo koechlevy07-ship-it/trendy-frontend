@@ -2241,14 +2241,13 @@
                     <div id="specificationsList" style="margin-top:6px;"></div>
                     <button type="button" onclick="addSpecificationRow()" style="margin-top:8px;background:none;border:1px dashed var(--border-light);padding:6px 14px;border-radius:4px;cursor:pointer;font-size:0.8rem;color:var(--text-secondary);">+ Add Specification</button>
                 </div>
-                </div>
                 <div class="form-group" style="grid-column:1/-1;"><label>Description *</label><textarea id="productDescription" required></textarea></div>
                 <div class="form-group" style="grid-column:1/-1;"><label>Product Images</label>
                     <div class="image-upload-area"><input type="file" id="productImageInput" accept="image/*" multiple /><label for="productImageInput" class="upload-label"><i class="fas fa-cloud-upload-alt"></i> Click to upload images (max 10)</label></div>
                     <div class="image-preview-grid" id="productImagePreview"></div><input type="hidden" id="productImages" value="" />
                 </div>
             </div>
-            <div style="display:flex;gap:16px;margin-top:20px;"><button type="submit" class="btn-submit">Save Product</button><button type="button" class="btn-cancel" id="productFormCancel">Cancel</button></div>
+            <div style="display:flex;gap:16px;margin-top:20px;"><button type="submit" class="btn-submit" id="saveProductBtn">Save Product</button><button type="button" class="btn-cancel" id="productFormCancel">Cancel</button></div>
         </form>
     </div></div>
     <!-- PRODUCT PREVIEW MODAL -->
@@ -5178,9 +5177,33 @@ bank: gc('payStoreBank')
             }).join('');
             tbody.querySelectorAll('.edit-btn').forEach(btn=>btn.addEventListener('click',()=>openEditProduct(btn.dataset.id)));
             tbody.querySelectorAll('.view-btn').forEach(btn=>btn.addEventListener('click',()=>openProductPreview(btn.dataset.id)));
-            tbody.querySelectorAll('.duplicate-btn').forEach(btn=>{btn.addEventListener('click',async()=>{try{const res=await fetch(`${API_URL}/products/duplicate/${btn.dataset.id}`,{method:'POST',headers:getHeaders()});if(!res.ok)throw new Error('Duplicate failed');showToast('Product duplicated');await loadProducts();loadDashboardData();}catch(err){showToast(err.message);}});});
-            tbody.querySelectorAll('.archive-btn').forEach(btn=>{btn.addEventListener('click',async()=>{try{const res=await fetch(`${API_URL}/products/${btn.dataset.id}`,{method:'PUT',headers:getHeaders(),body:JSON.stringify({status:'archived'})});if(!res.ok)throw new Error('Archive failed');showToast('Product archived');await loadProducts();loadDashboardData();}catch(err){showToast(err.message);}});});
-            tbody.querySelectorAll('.delete-btn').forEach(btn=>{btn.addEventListener('click',async()=>{if(!confirm('Delete this product?'))return;try{const res=await fetch(`${API_URL}/products/${btn.dataset.id}`,{method:'DELETE',headers:getHeaders()});if(!res.ok)throw new Error('Delete failed');showToast('Product deleted');await loadProducts();loadDashboardData();}catch(err){showToast(err.message);}});});
+            tbody.querySelectorAll('.duplicate-btn').forEach(btn=>{btn.addEventListener('click',async()=>{
+                try{
+                    const res=await safeFetch(`${API_URL}/products/duplicate/${btn.dataset.id}`,{method:'POST',headers:getHeaders()});
+                    let out={};try{out=await res.json();}catch(e){}
+                    if(!res.ok)throw new Error(out.message||'Duplicate failed');
+                    showToast(out.message||'Product duplicated');await loadProducts();loadDashboardData();
+                }catch(err){showToast(err.message);}
+            });});
+            tbody.querySelectorAll('.archive-btn').forEach(btn=>{btn.addEventListener('click',async()=>{
+                try{
+                    const p=allProducts.find(x=>x._id===btn.dataset.id)||{};
+                    const body={name:p.name||'Archived product',price:Number(p.price)||0,status:'archived'};
+                    const res=await safeFetch(`${API_URL}/products/${btn.dataset.id}`,{method:'PUT',headers:getHeaders(),body:JSON.stringify(body)});
+                    let out={};try{out=await res.json();}catch(e){}
+                    if(!res.ok)throw new Error(out.message||'Archive failed');
+                    showToast(out.message||'Product archived');await loadProducts();loadDashboardData();
+                }catch(err){showToast(err.message);}
+            });});
+            tbody.querySelectorAll('.delete-btn').forEach(btn=>{btn.addEventListener('click',async()=>{
+                if(!confirm('Delete this product?'))return;
+                try{
+                    const res=await safeFetch(`${API_URL}/products/${btn.dataset.id}`,{method:'DELETE',headers:getHeaders()});
+                    let out={};try{out=await res.json();}catch(e){}
+                    if(!res.ok)throw new Error(out.message||'Delete failed');
+                    showToast(out.message||'Product deleted');await loadProducts();loadDashboardData();
+                }catch(err){showToast(err.message);}
+            });});
             tbody.querySelectorAll('.product-checkbox').forEach(cb=>{cb.addEventListener('change',()=>{if(cb.checked)selectedProductIds.add(cb.dataset.id);else selectedProductIds.delete(cb.dataset.id);updateBulkActions();});});
             updateBulkActions();
             // Grid view
@@ -5205,14 +5228,42 @@ bank: gc('payStoreBank')
                             <div style="display:flex;gap:4px;margin-top:8px;flex-wrap:wrap;">
                                 <button class="edit-btn" data-id="${p._id}" style="flex:1;background:var(--gold);color:#fff;border:none;padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.7rem;">Edit</button>
                                 <button class="view-btn" data-id="${p._id}" style="background:var(--bg-secondary);border:1px solid var(--border-light);padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.7rem;"><i class="fas fa-eye"></i></button>
-                                <button class="duplicate-btn" data-id="${p._id}" style="background:var(--bg-secondary);border:1px solid var(--border-light);padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.7rem;color:#8B5CF6;"><i class="fas fa-copy"></i></button>
+                                <button class="duplicate-btn" data-id="${p._id}" style="background:var(--bg-secondary);border:1px solid var(--border-light);padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.7rem;color:#8B5CF6;" title="Duplicate"><i class="fas fa-copy"></i></button>
+                                <button class="archive-btn" data-id="${p._id}" style="background:var(--bg-secondary);border:1px solid var(--border-light);padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.7rem;color:#F59E0B;" title="Archive"><i class="fas fa-archive"></i></button>
+                                <button class="delete-btn" data-id="${p._id}" style="background:var(--bg-secondary);border:1px solid var(--border-light);padding:4px 8px;border-radius:4px;cursor:pointer;font-size:0.7rem;color:var(--error);" title="Delete"><i class="fas fa-trash-alt"></i></button>
                             </div>
                         </div>
                     </div>`;
                 }).join('');
                 grid.querySelectorAll('.edit-btn').forEach(btn=>btn.addEventListener('click',()=>openEditProduct(btn.dataset.id)));
                 grid.querySelectorAll('.view-btn').forEach(btn=>btn.addEventListener('click',()=>openProductPreview(btn.dataset.id)));
-                grid.querySelectorAll('.duplicate-btn').forEach(btn=>{btn.addEventListener('click',async()=>{try{const res=await fetch(`${API_URL}/products/duplicate/${btn.dataset.id}`,{method:'POST',headers:getHeaders()});if(!res.ok)throw new Error('Duplicate failed');showToast('Product duplicated');await loadProducts();}catch(err){showToast(err.message);}});});
+                grid.querySelectorAll('.duplicate-btn').forEach(btn=>{btn.addEventListener('click',async()=>{
+                    try{
+                        const res=await safeFetch(`${API_URL}/products/duplicate/${btn.dataset.id}`,{method:'POST',headers:getHeaders()});
+                        let out={};try{out=await res.json();}catch(e){}
+                        if(!res.ok)throw new Error(out.message||'Duplicate failed');
+                        showToast(out.message||'Product duplicated');await loadProducts();loadDashboardData();
+                    }catch(err){showToast(err.message);}
+                });});
+                grid.querySelectorAll('.archive-btn').forEach(btn=>{btn.addEventListener('click',async()=>{
+                    try{
+                        const p=allProducts.find(x=>x._id===btn.dataset.id)||{};
+                        const body={name:p.name||'Archived product',price:Number(p.price)||0,status:'archived'};
+                        const res=await safeFetch(`${API_URL}/products/${btn.dataset.id}`,{method:'PUT',headers:getHeaders(),body:JSON.stringify(body)});
+                        let out={};try{out=await res.json();}catch(e){}
+                        if(!res.ok)throw new Error(out.message||'Archive failed');
+                        showToast(out.message||'Product archived');await loadProducts();loadDashboardData();
+                    }catch(err){showToast(err.message);}
+                });});
+                grid.querySelectorAll('.delete-btn').forEach(btn=>{btn.addEventListener('click',async()=>{
+                    if(!confirm('Delete this product?'))return;
+                    try{
+                        const res=await safeFetch(`${API_URL}/products/${btn.dataset.id}`,{method:'DELETE',headers:getHeaders()});
+                        let out={};try{out=await res.json();}catch(e){}
+                        if(!res.ok)throw new Error(out.message||'Delete failed');
+                        showToast(out.message||'Product deleted');await loadProducts();loadDashboardData();
+                    }catch(err){showToast(err.message);}
+                });});
             }
         }
         function updateBulkActions(){
@@ -5223,11 +5274,21 @@ bank: gc('payStoreBank')
         async function bulkUpdateStatus(){
             if(!selectedProductIds.size)return;const status=document.getElementById('bulkStatusSelect').value;
             if(!status){showToast('Select a status first');return;}
-            try{const res=await fetch(`${API_URL}/products/bulk/update`,{method:'PUT',headers:getHeaders(),body:JSON.stringify({ids:[...selectedProductIds],updates:{status}})});if(!res.ok)throw new Error('Bulk update failed');showToast('Products updated');selectedProductIds.clear();document.getElementById('selectAllProducts').checked=false;await loadProducts();loadDashboardData();}catch(err){showToast(err.message);}
+            try{
+                const res=await safeFetch(`${API_URL}/products/bulk/update`,{method:'PUT',headers:getHeaders(),body:JSON.stringify({ids:[...selectedProductIds],updates:{status}})});
+                let out={};try{out=await res.json();}catch(e){}
+                if(!res.ok)throw new Error(out.message||'Bulk update failed');
+                showToast(out.message||'Products updated');selectedProductIds.clear();document.getElementById('selectAllProducts').checked=false;await loadProducts();loadDashboardData();
+            }catch(err){showToast(err.message);}
         }
         async function bulkDeleteProducts(){
             if(!selectedProductIds.size)return;if(!confirm(`Delete ${selectedProductIds.size} products?`))return;
-            try{const res=await fetch(`${API_URL}/products/bulk/delete`,{method:'DELETE',headers:getHeaders(),body:JSON.stringify({ids:[...selectedProductIds]})});if(!res.ok)throw new Error('Bulk delete failed');showToast('Products deleted');selectedProductIds.clear();document.getElementById('selectAllProducts').checked=false;await loadProducts();loadDashboardData();}catch(err){showToast(err.message);}
+            try{
+                const res=await safeFetch(`${API_URL}/products/bulk/delete`,{method:'DELETE',headers:getHeaders(),body:JSON.stringify({ids:[...selectedProductIds]})});
+                let out={};try{out=await res.json();}catch(e){}
+                if(!res.ok)throw new Error(out.message||'Bulk delete failed');
+                showToast(out.message||'Products deleted');selectedProductIds.clear();document.getElementById('selectAllProducts').checked=false;await loadProducts();loadDashboardData();
+            }catch(err){showToast(err.message);}
         }
         function openProductPreview(id){
             const p=allProducts.find(x=>x._id===id);if(!p)return;
@@ -5473,7 +5534,11 @@ bank: gc('payStoreBank')
             c.querySelectorAll('.remove-image').forEach(b=>{b.addEventListener('click',function(){const idx=parseInt(this.dataset.index);const arr=document.getElementById('productImages').value.split(',');arr.splice(idx,1);document.getElementById('productImages').value=arr.join(',');renderProductImagePreviews(arr);});});
         }
         document.getElementById('productForm').addEventListener('submit',async(e)=>{
-            e.preventDefault();const id=document.getElementById('productId').value;
+            e.preventDefault();
+            const saveBtn=document.getElementById('saveProductBtn');
+            if(saveBtn?.disabled)return;
+            if(saveBtn){saveBtn.disabled=true;saveBtn.textContent='Saving...';}
+            const id=document.getElementById('productId').value;
             const images=document.getElementById('productImages').value?document.getElementById('productImages').value.split(',').map(s=>s.trim()).filter(Boolean):[];
             const cat=document.getElementById('productCategory').value;
             const isTrench=cat&&cat.toLowerCase().includes('trench');
@@ -5542,13 +5607,23 @@ bank: gc('payStoreBank')
                     images
                 };
             }
-            try{const url=id?`${API_URL}/products/${id}`:`${API_URL}/products`;const method=id?'PUT':'POST';const res=await safeFetch(url,{method,headers:getHeaders(),body:JSON.stringify(data)});if(!res.ok)throw new Error('Failed to save');showToast(id?'Product updated':'Product added');document.getElementById('productFormModal').classList.remove('show');await loadProducts();loadDashboardData();}catch(err){showToast(err.message);}
+            try{
+                const url=id?`${API_URL}/products/${id}`:`${API_URL}/products`;
+                const method=id?'PUT':'POST';
+                const res=await safeFetch(url,{method,headers:getHeaders(),body:JSON.stringify(data)});
+                let result={};try{result=await res.json();}catch(e){}
+                if(!res.ok)throw new Error(result.message||'Failed to save');
+                showToast(id?'Product updated':'Product added');
+                document.getElementById('productFormModal').classList.remove('show');
+                await loadProducts();loadDashboardData();
+            }catch(err){showToast(err.message);}
+            finally{if(saveBtn){saveBtn.disabled=false;saveBtn.textContent='Save Product';}}
         });
         document.getElementById('productFormCancel').addEventListener('click',()=>document.getElementById('productFormModal').classList.remove('show'));
         document.getElementById('previewProductBtn')?.addEventListener('click',()=>{
             const id=document.getElementById('productId').value;
             const slug=document.getElementById('productSlug').value.trim()||document.getElementById('productName').value.trim().toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
-            const url=id?`/product.html?id=${id}`:`/product.html?slug=${slug}`;
+            const url=id?`/product-details?id=${id}`:`/product-details?slug=${slug}`;
             window.open(url,'_blank');
         });
         /* CATEGORIES */
