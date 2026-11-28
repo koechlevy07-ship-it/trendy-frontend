@@ -1382,8 +1382,10 @@
             document.body.classList.remove('no-scroll');
         }
 
-        function buildWhatsAppUrl(items, address, city, subtotal, delivery, total) {
-            let msg = 'Hello Trendy Wardrobe,\n\nI would like to place an order.\n\nOrder details:\n\n';
+        function buildWhatsAppUrl(items, address, city, subtotal, delivery, total, orderNumber) {
+            let msg = orderNumber
+                ? 'Hello Trendy Wardrobe,\n\nI have placed an order via the website. Please confirm availability and share the payment details.\n\nOrder Number: ' + orderNumber + '\n\nOrder details:\n\n'
+                : 'Hello Trendy Wardrobe,\n\nI would like to place an order.\n\nOrder details:\n\n';
             (items || []).forEach(function(item) {
                 msg += 'Product: ' + (item.name || '') + '\n';
                 msg += 'Quantity: ' + (item.quantity || 1) + '\n';
@@ -1412,18 +1414,13 @@
 
         safeOn(checkoutForm, 'submit', async function(e) {
             e.preventDefault();
+            if (!isLoggedIn()) { showToast('Please log in', 'error'); return; }
             const name = checkoutName.value.trim();
             const phone = checkoutPhone.value.trim();
             const address = checkoutAddress.value.trim();
             const city = checkoutCity.value.trim();
             const postcode = document.getElementById('checkoutPostcode')?.value.trim() || '';
-
-            // WhatsApp Ordering: take the customer straight to the WhatsApp chat instead of submitting to the API.
-            // Not gated by shipping fields — details are confirmed in the chat.
-            if (checkoutPayment.value === 'whatsapp') {
-                window.open(buildWhatsAppUrl(cartItems, address, city, checkoutSubtotal.textContent.trim(), checkoutDelivery.textContent.trim(), checkoutTotal.textContent.trim()), '_blank');
-                return;
-            }
+            const isWhatsapp = checkoutPayment.value === 'whatsapp';
 
             if (!name || !phone || !address || !city) {
                 showToast('⚠️ Please fill all required fields', 'error');
@@ -1471,6 +1468,12 @@
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.message || 'Order failed');
+                const orderObj = data.data || data.order || data;
+                const orderNumber = orderObj.orderNumber || String(orderObj._id || '').slice(-8).toUpperCase();
+                if (isWhatsapp) {
+                    window.open(buildWhatsAppUrl(cartItems, address, city, checkoutSubtotal.textContent.trim(), checkoutDelivery.textContent.trim(), checkoutTotal.textContent.trim(), orderNumber), '_blank', 'noopener,noreferrer');
+                    showToast('Order placed. Opening WhatsApp to confirm payment...', 'success');
+                }
                 cartItems = [];
                 appliedCoupon = null;
                 if (couponInput) couponInput.value = '';
@@ -1479,7 +1482,7 @@
                 renderMiniCart();
                 updateCartBadge();
                 closeCheckout();
-                orderNumberDisplay.textContent = `#${data.order.orderNumber || data.order._id.toString().slice(-8).toUpperCase()}`;
+                orderNumberDisplay.textContent = `#${orderNumber}`;
                 orderSuccessOverlay.classList.add('show');
                 document.body.classList.add('no-scroll');
                 showToast('Order placed successfully!', 'success');

@@ -995,8 +995,10 @@ async function loadStorefrontPaymentMethods() {
 }
 document.addEventListener('DOMContentLoaded', loadStorefrontPaymentMethods);
 
-function buildWhatsAppUrl(items, address, city, subtotal, delivery, total) {
-    let msg = 'Hello Trendy Wardrobe,\n\nI would like to place an order.\n\nOrder details:\n\n';
+function buildWhatsAppUrl(items, address, city, subtotal, delivery, total, orderNumber) {
+    let msg = orderNumber
+        ? 'Hello Trendy Wardrobe,\n\nI have placed an order via the website. Please confirm availability and share the payment details.\n\nOrder Number: ' + orderNumber + '\n\nOrder details:\n\n'
+        : 'Hello Trendy Wardrobe,\n\nI would like to place an order.\n\nOrder details:\n\n';
     (items || []).forEach(function(item) {
         msg += 'Product: ' + (item.name || '') + '\n';
         msg += 'Quantity: ' + (item.quantity || 1) + '\n';
@@ -1077,13 +1079,7 @@ $('checkoutForm')?.addEventListener('submit', async function(e) {
 
     const addressEl = $('checkoutAddress');
     const cityEl = $('checkoutCity');
-
-    // WhatsApp Ordering: take the customer straight to the WhatsApp chat instead of submitting to the API.
-    // Not gated by shipping fields — details are confirmed in the chat.
-    if (($('checkoutPayment')?.value || '') === 'whatsapp') {
-        window.open(buildWhatsAppUrl(getLocalCart(), addressEl ? addressEl.value.trim() : '', cityEl ? cityEl.value.trim() : '', $('checkoutSubtotal') ? $('checkoutSubtotal').textContent.trim() : '', $('checkoutDelivery') ? $('checkoutDelivery').textContent.trim() : '', $('checkoutTotal') ? $('checkoutTotal').textContent.trim() : ''), '_blank');
-        return;
-    }
+    const isWhatsapp = ($('checkoutPayment')?.value || '') === 'whatsapp';
 
     const nameEl = $('checkoutName');
     const phoneEl = $('checkoutPhone');
@@ -1138,6 +1134,18 @@ $('checkoutForm')?.addEventListener('submit', async function(e) {
         closeCheckout();
 
         const orderObj = data.data || data.order || data;
+        if (isWhatsapp) {
+            window.open(buildWhatsAppUrl(
+                items,
+                addressEl ? addressEl.value.trim() : '',
+                cityEl ? cityEl.value.trim() : '',
+                $('checkoutSubtotal') ? $('checkoutSubtotal').textContent.trim() : '',
+                $('checkoutDelivery') ? $('checkoutDelivery').textContent.trim() : '',
+                $('checkoutTotal') ? $('checkoutTotal').textContent.trim() : '',
+                orderObj.orderNumber || String(orderObj._id || '').slice(-8).toUpperCase()
+            ), '_blank', 'noopener,noreferrer');
+            showToast('Order placed. Opening WhatsApp to confirm payment...', 'success');
+        }
         $('orderNumberDisplay').textContent = `#${orderObj.orderNumber || String(orderObj._id || '').slice(-8).toUpperCase() || 'TW-000001'}`;
         $('orderSuccessOverlay').classList.add('show');
         showToast('Order placed successfully!', 'success');

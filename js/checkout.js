@@ -9,6 +9,25 @@ function escHtml(str) {
 }
 function $(id) { return document.getElementById(id); }
 
+function buildWhatsAppOrderUrl(items, orderNumber, subtotal, deliveryFee, total, shipping) {
+    let msg = 'Hello Trendy Wardrobe,\n\nI have placed an order via the website. Please confirm availability and share the payment details.\n\n';
+    msg += 'Order Number: ' + (orderNumber || 'Pending') + '\n\n';
+    (items || []).forEach(function(item) {
+        msg += 'Product: ' + (item.name || '') + '\n';
+        msg += 'Quantity: ' + (item.quantity || 1) + '\n';
+        if (item.size) msg += 'Size: ' + item.size + '\n';
+        if (item.color) msg += 'Color: ' + item.color + '\n';
+        msg += 'Price: Ksh ' + Number(item.price || 0).toLocaleString() + '\n\n';
+    });
+    msg += 'Subtotal: Ksh ' + Number(subtotal || 0).toLocaleString() + '\n';
+    if (deliveryFee !== undefined) msg += 'Delivery: Ksh ' + Number(deliveryFee || 0).toLocaleString() + '\n';
+    if (shipping?.address) msg += 'Delivery Address: ' + shipping.address + '\n';
+    if (shipping?.city) msg += 'City: ' + shipping.city + '\n';
+    msg += 'Total: Ksh ' + Number(total || 0).toLocaleString() + '\n\n';
+    msg += 'Thank you.';
+    return 'https://wa.me/254728985417?text=' + encodeURIComponent(msg);
+}
+
 // ---- Auth ----
 function getToken() { return localStorage.getItem('token'); }
 function getUser() { const u = localStorage.getItem('user'); return u ? JSON.parse(u) : null; }
@@ -843,36 +862,7 @@ $('placeOrderBtn')?.addEventListener('click', async function() {
     if (!isLoggedIn()) { showToast('Please sign in', 'error'); return; }
 
     const isMpesa = selectedPayment?.id === 'mpesa';
-
-    // WhatsApp Ordering: open WhatsApp chat instead of submitting to the API.
-    if (selectedPayment?.id === 'whatsapp') {
-        const subtotal = checkoutData?.subtotal || 0;
-        const deliveryFee = selectedDelivery?.fee || 0;
-        const discount = appliedCoupon?.discount || 0;
-        const giftCardAmount = appliedGiftCard?.applyAmount || 0;
-        const loyaltyAmount = appliedLoyalty?.amount || 0;
-        const total = Math.max(0, subtotal + deliveryFee - discount - giftCardAmount - loyaltyAmount);
-        const street = $('shipStreet')?.value?.trim() || '';
-        const apartment = $('shipApartment')?.value?.trim() || '';
-        const city = $('shipCity')?.value?.trim() || '';
-        const county = $('shipCounty')?.value || '';
-        let msg = 'Hello Trendy Wardrobe,\n\nI would like to place an order.\n\nOrder details:\n\n';
-        (cartItems || []).forEach(function(item) {
-            msg += 'Product: ' + (item.name || '') + '\n';
-            msg += 'Quantity: ' + (item.quantity || 1) + '\n';
-            if (item.size) msg += 'Size: ' + item.size + '\n';
-            if (item.color) msg += 'Color: ' + item.color + '\n';
-            msg += 'Price: Ksh ' + ((item.price || 0)).toLocaleString() + '\n\n';
-        });
-        msg += 'Subtotal: ' + (subtotal ? 'Ksh ' + subtotal.toLocaleString() : 'Ksh 0') + '\n';
-        const addrParts = [street, apartment].filter(Boolean).join(', ');
-        if (addrParts) msg += 'Delivery Address: ' + addrParts + '\n';
-        if (city) msg += 'City: ' + city + (county ? ', ' + county : '') + '\n';
-        msg += 'Total: ' + (total ? 'Ksh ' + total.toLocaleString() : 'Ksh 0') + '\n\n';
-        msg += 'Please confirm availability and share the available payment methods.\n\nThank you.';
-        window.open('https://wa.me/254728985417?text=' + encodeURIComponent(msg), '_blank');
-        return;
-    }
+    const isWhatsapp = selectedPayment?.id === 'whatsapp';
 
     if (isMpesa) {
         const phone = $('mpesaPhoneInput')?.value?.trim() || $('shipPhone')?.value?.trim() || '';
@@ -961,9 +951,26 @@ $('placeOrderBtn')?.addEventListener('click', async function() {
         const orderObj = data.data || data.order || data;
         const orderId = orderObj._id || orderObj.id;
         const orderNumber = orderObj.orderNumber;
+        const whatsappUrl = isWhatsapp ? buildWhatsAppOrderUrl(
+            cartItems,
+            orderNumber,
+            subtotal,
+            deliveryFee,
+            total,
+            {
+                address: [$('shipStreet')?.value?.trim(), $('shipApartment')?.value?.trim()].filter(Boolean).join(', '),
+                city: [$('shipCity')?.value?.trim(), $('shipCounty')?.value].filter(Boolean).join(', ')
+            }
+        ) : null;
 
         setLocalCart([]);
         localStorage.removeItem('cart');
+
+        if (isWhatsapp) {
+            showToast('Order placed. Opening WhatsApp to confirm payment...', 'success');
+            window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
+            return;
+        }
 
         if (isMpesa) {
             const phone = $('mpesaPhoneInput')?.value?.trim() || $('shipPhone')?.value?.trim() || '';

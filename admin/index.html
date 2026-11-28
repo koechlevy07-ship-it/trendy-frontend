@@ -3200,14 +3200,14 @@ Sitemap: https://trendywardrobe.com/sitemap.xml</textarea>
         <div id="bulkOrderContent">
             <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:12px;" id="bulkOrderCount">0 orders selected</p>
             <div class="form-group"><label>Action</label>
-                <select id="bulkOrderAction" onchange="document.getElementById('bulkOrderValueGroup').style.display=this.value==='update-status'?'block':'none'">
+                <select id="bulkOrderAction" onchange="updateBulkOrderFields()">
                     <option value="update-status">Update Status</option>
                     <option value="mark-shipped">Mark as Shipped</option>
                     <option value="add-tracking">Add Tracking Number</option>
                     <option value="cancel">Cancel Orders</option>
                 </select>
             </div>
-            <div class="form-group" id="bulkOrderValueGroup"><label>New Status</label>
+            <div class="form-group" id="bulkOrderStatusGroup"><label>New Status</label>
                 <select id="bulkOrderStatus">
                     <option value="confirmed">Confirmed</option><option value="processing">Processing</option>
                     <option value="packed">Packed</option><option value="ready-for-dispatch">Ready to Dispatch</option>
@@ -3215,7 +3215,8 @@ Sitemap: https://trendywardrobe.com/sitemap.xml</textarea>
                     <option value="delivered">Delivered</option><option value="cancelled">Cancelled</option>
                 </select>
             </div>
-            <div class="form-group"><label>Note / Value</label><input type="text" id="bulkOrderNote" placeholder="Optional note or tracking number"></div>
+            <div class="form-group" id="bulkOrderCourierGroup" style="display:none;"><label>Courier</label><input type="text" id="bulkOrderCourier" placeholder="e.g. SpeedX"></div>
+            <div class="form-group" id="bulkOrderNoteGroup" style="display:none;"><label id="bulkOrderNoteLabel">Note</label><input type="text" id="bulkOrderNote" placeholder="Optional note"></div>
             <button onclick="submitBulkOrderAction()" class="btn-submit" style="width:100%;">Apply to Selected</button>
         </div>
     </div></div>
@@ -5932,12 +5933,24 @@ bank: gc('payStoreBank')
         let ordSearchDebounceTimer = null;
 
         function escStatus(s) { return s ? s.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : ''; }
+        async function apiError(res, fallback) {
+            try { const d = await res.json(); return d.message || fallback; }
+            catch (e) { return fallback; }
+        }
         function downloadCsv(headers, rows, filename) {
             const csvContent = [headers.join(','), ...rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(','))].join('\n');
             const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement('a');
             link.href = URL.createObjectURL(blob);
             link.download = filename || 'export.csv';
+            link.click();
+            URL.revokeObjectURL(link.href);
+        }
+
+        function downloadBlob(blob, filename) {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
             link.click();
             URL.revokeObjectURL(link.href);
         }
@@ -5975,6 +5988,7 @@ bank: gc('payStoreBank')
             selectedOrderIds.clear();
             if (checked) document.querySelectorAll('.order-checkbox').forEach(c => selectedOrderIds.add(c.dataset.id));
             document.querySelectorAll('.orders-bulk-bar').forEach(el => el.style.display = selectedOrderIds.size ? 'flex' : 'none');
+            document.getElementById('bulkSelectedCount').textContent = selectedOrderIds.size;
         }
 
         function orderCheckboxChanged(cb) {
@@ -6000,7 +6014,7 @@ bank: gc('payStoreBank')
             if (sort) params.set('sort', sort);
             try {
                 const res = await safeFetch(`${API_URL}/orders/admin/all?${params}`, { headers: getHeaders() });
-                if (!res.ok) throw new Error('Failed');
+                if (!res.ok) throw new Error(await apiError(res, 'Failed to load orders'));
                 const d = await res.json();
                 ordersData = d.data || [];
                 const pag = d.pagination || {};
@@ -6186,7 +6200,7 @@ bank: gc('payStoreBank')
                     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
                         <button onclick="updateOrderStatusFromDetail('${order._id}')" class="btn-submit" style="font-size:0.8rem;">Update Status</button>
                         <button onclick="processReturn('${order._id}')" style="background:var(--warning);color:#000;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Process Return</button>
-                        ${refundStatus !== 'completed' && order.status !== 'refunded' ? `<button onclick="processRefund('${order._id}','completed')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Full Refund</button>` : ''}
+                        ${refundStatus !== 'completed' && order.status !== 'refunded' && (['delivered','returned'].includes(order.status) || ['requested','approved'].includes(refundStatus)) ? `<button onclick="processRefund('${order._id}','completed')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Full Refund</button>` : ''}
                         <button onclick="printInvoiceForOrder('${order._id}')" style="background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-color);padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;"><i class="fas fa-print"></i> Invoice</button>
                     </div>
                 </div>`;
@@ -6204,7 +6218,7 @@ bank: gc('payStoreBank')
                 if (trackingNumber) body.trackingNumber = trackingNumber;
                 if (courier) body.courier = courier;
                 const res = await safeFetch(`${API_URL}/orders/${orderId}/status`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify(body) });
-                if (!res.ok) throw new Error('Update failed');
+                if (!res.ok) throw new Error(await apiError(res, 'Update failed'));
                 showToast('Order updated');
                 document.getElementById('orderDetailModal').classList.remove('show');
                 loadOrders(); loadOrderStats(); loadDashboardData();
@@ -6259,7 +6273,7 @@ bank: gc('payStoreBank')
             const note = prompt(`Add a note for this refund (${refundStatus}):`);
             try {
                 const res = await safeFetch(`${API_URL}/orders/${orderId}/refund`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ refundStatus, note }) });
-                if (!res.ok) throw new Error('Failed');
+                if (!res.ok) throw new Error(await apiError(res, 'Refund failed'));
                 showToast(`Refund ${refundStatus}`);
                 document.getElementById('orderDetailModal').classList.remove('show');
                 loadOrders(); loadOrderStats(); loadDashboardData();
@@ -6271,27 +6285,37 @@ bank: gc('payStoreBank')
             if (reason === null) return;
             try {
                 const res = await safeFetch(`${API_URL}/orders/${orderId}/return`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ reason, note: 'Return processed by admin' }) });
-                if (!res.ok) throw new Error('Failed');
+                if (!res.ok) throw new Error(await apiError(res, 'Return failed'));
                 showToast('Return processed');
                 document.getElementById('orderDetailModal').classList.remove('show');
                 loadOrders(); loadOrderStats(); loadDashboardData();
             } catch (err) { showToast(err.message); }
         }
 
+        function updateBulkOrderFields() {
+            const action = document.getElementById('bulkOrderAction')?.value;
+            document.getElementById('bulkOrderStatusGroup').style.display = action === 'update-status' ? 'block' : 'none';
+            document.getElementById('bulkOrderCourierGroup').style.display = action === 'mark-shipped' ? 'block' : 'none';
+            document.getElementById('bulkOrderNoteGroup').style.display = ['mark-shipped', 'add-tracking', 'cancel'].includes(action) ? 'block' : 'none';
+            document.getElementById('bulkOrderNoteLabel').textContent = action === 'add-tracking' ? 'Tracking Number' : action === 'mark-shipped' ? 'Tracking Number (optional)' : 'Cancellation Reason (optional)';
+            document.getElementById('bulkOrderNote').placeholder = action === 'add-tracking' ? 'Enter tracking number' : action === 'mark-shipped' ? 'Optional tracking number' : 'Optional reason';
+        }
         function showBulkOrderModal() {
             if (!selectedOrderIds.size) { showToast('Select orders first using checkboxes'); return; }
             document.getElementById('bulkOrderCount').textContent = selectedOrderIds.size + ' orders selected';
+            updateBulkOrderFields();
             document.getElementById('bulkOrderModal').classList.add('show');
         }
         async function submitBulkOrderAction() {
             const action = document.getElementById('bulkOrderAction').value;
             const value = action === 'update-status' ? document.getElementById('bulkOrderStatus').value : '';
             const note = document.getElementById('bulkOrderNote').value.trim();
+            const courier = action === 'mark-shipped' ? document.getElementById('bulkOrderCourier').value.trim() : '';
             const ids = Array.from(selectedOrderIds);
             try {
-                const res = await safeFetch(`${API_URL}/orders/admin/bulk`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ orderIds: ids, action, value, note }) });
+                const res = await safeFetch(`${API_URL}/orders/admin/bulk`, { method: 'POST', headers: getHeaders(), body: JSON.stringify({ orderIds: ids, action, value, note, courier }) });
                 const d = await res.json();
-                if (!d.success) throw new Error(d.message || 'Failed');
+                if (!res.ok || !d.success) throw new Error(d.message || 'Bulk action failed');
                 showToast(d.message || 'Bulk action done');
                 document.getElementById('bulkOrderModal').classList.remove('show');
                 selectedOrderIds.clear();
@@ -6299,48 +6323,25 @@ bank: gc('payStoreBank')
             } catch (err) { showToast(err.message); }
         }
 
-        async function exportOrdersCSV() {
+        async function exportOrders(format) {
             const status = document.getElementById('orderStatusFilter').value;
+            const payment = document.getElementById('orderPaymentFilter').value;
             const search = document.getElementById('orderSearchInput').value;
-            try {
-                const res = await safeFetch(`${API_URL}/orders/admin/all?limit=10000${status ? '&status=' + status : ''}${search ? '&search=' + encodeURIComponent(search) : ''}`, { headers: getHeaders() });
-                if (!res.ok) throw new Error('Failed');
-                const d = await res.json();
-                const orders = d.data || [];
-                const headers = ['Order #', 'Customer', 'Email', 'Phone', 'Items', 'Subtotal', 'Delivery', 'Discount', 'Total', 'Payment', 'Status', 'Tracking', 'Date'];
-                const rows = orders.map(o => [
-                    o.orderNumber || o._id?.toString().slice(-6) || '',
-                    o.shippingAddress?.fullName || o.user?.name || '',
-                    o.email || o.user?.email || '',
-                    o.shippingAddress?.phone || '',
-                    (o.items || []).length + ' item(s)',
-                    o.subtotal || 0,
-                    o.deliveryFee || 0,
-                    o.discount || o.couponDiscount || 0,
-                    o.total || 0,
-                    o.paymentDetails?.paymentStatus || 'pending',
-                    o.status || '',
-                    o.trackingNumber || '',
-                    o.createdAt ? new Date(o.createdAt).toLocaleDateString() : ''
-                ]);
-                downloadCsv(headers, rows, `orders-export-${new Date().toISOString().split('T')[0]}.csv`);
-                showToast('Orders exported');
-            } catch (err) { showToast('Export failed'); }
+            const body = { format };
+            if (status && status !== 'all') body.status = status;
+            if (payment && payment !== 'all') body.paymentStatus = payment;
+            if (search) body.search = search;
+            const res = await safeFetch(`${API_URL}/orders/export`, { method: 'POST', headers: getHeaders(), body: JSON.stringify(body) });
+            if (!res.ok) throw new Error(await apiError(res, 'Export failed'));
+            const blob = format === 'json'
+                ? new Blob([JSON.stringify(await res.json(), null, 2)], { type: 'application/json' })
+                : await res.blob();
+            downloadBlob(blob, `orders-export-${new Date().toISOString().split('T')[0]}.${format}`);
+            showToast(format === 'json' ? 'Orders exported as JSON' : 'Orders exported as CSV');
         }
 
-        async function exportOrdersJSON() {
-            const status = document.getElementById('orderStatusFilter').value;
-            const search = document.getElementById('orderSearchInput').value;
-            try {
-                const res = await safeFetch(`${API_URL}/orders/admin/all?limit=10000${status ? '&status=' + status : ''}${search ? '&search=' + encodeURIComponent(search) : ''}`, { headers: getHeaders() });
-                const d = await res.json();
-                if (!d.success || !d.data) throw new Error('Failed');
-                const headers = ['Order #', 'Customer', 'Email', 'Phone', 'Items', 'Subtotal', 'Delivery', 'Discount', 'Total', 'Payment', 'Status', 'Courier', 'Tracking', 'Date'];
-                const rows = d.data.map(o => [o.orderNumber, o.customer, o.email, o.phone, o.items.length + ' item(s)', o.subtotal, o.deliveryFee, o.discount, o.total, o.paymentMethod, o.status, o.courier, o.trackingNumber, new Date(o.createdAt).toLocaleDateString()]);
-                downloadCsv(headers, rows, `orders-export-${new Date().toISOString().split('T')[0]}.csv`);
-                showToast('Orders exported');
-            } catch (err) { showToast('Export failed'); }
-        }
+        function exportOrdersCSV() { exportOrders('csv').catch(err => showToast(err.message)); }
+        function exportOrdersJSON() { exportOrders('json').catch(err => showToast(err.message)); }
 
         function printInvoiceForOrder(orderId) {
             const order = orderDetailCurrent || ordersData.find(o => o._id === orderId);
