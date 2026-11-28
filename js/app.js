@@ -442,7 +442,7 @@
         // ============================================================
         // AUTH MODAL
         // ============================================================
-        function openAuthModal() {
+        function openAuthModal(tab) {
             if (!authOverlay) { window.location.href = '/account.html'; return; }
             authOverlay.style.display = 'flex';
             document.body.classList.add('no-scroll');
@@ -450,6 +450,7 @@
                 showDashboard(getUser());
             } else {
                 showAuthForms();
+                if (tab === 'register') document.querySelector('.auth-tabs button[data-tab="register"]')?.click();
             }
         }
 
@@ -520,6 +521,12 @@
                 }
             });
         });
+
+        const authIntent = new URLSearchParams(window.location.search).get('auth');
+        if (authIntent === 'login' || authIntent === 'register') {
+            openAuthModal(authIntent);
+            history.replaceState(null, '', window.location.pathname);
+        }
 
         // Login
         safeOn(loginForm, 'submit', async function(e) {

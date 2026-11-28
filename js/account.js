@@ -709,12 +709,7 @@ $('asDelForm')?.addEventListener('submit', async (e) => {
 // ---- Guest Auth Buttons ----
 function setupGuestAuthButtons() {
     const openAuth = (tab) => {
-        if (typeof window.openAuthModal === 'function') {
-            window.openAuthModal();
-            document.querySelector(`.auth-tabs button[data-tab="${tab}"]`)?.click();
-        } else {
-            window.location.href = '/';
-        }
+        window.location.href = `/?auth=${tab}`;
     };
     $('accGuestLoginBtn')?.addEventListener('click', () => openAuth('login'));
     $('accGuestRegisterBtn')?.addEventListener('click', () => openAuth('register'));
