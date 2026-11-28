@@ -71,6 +71,7 @@ async function init() {
     if (!isLoggedIn()) {
         $('accLoading').style.display = 'none';
         $('accGuest').style.display = 'flex';
+        setupGuestAuthButtons();
         return;
     }
     $('accLoading').style.display = 'flex';
@@ -705,6 +706,20 @@ $('asDelForm')?.addEventListener('submit', async (e) => {
     } catch(err) { msg.className = 'acc-form-msg error'; msg.textContent = err.message; msg.style.display = 'block'; }
 });
 
+// ---- Guest Auth Buttons ----
+function setupGuestAuthButtons() {
+    const openAuth = (tab) => {
+        if (typeof window.openAuthModal === 'function') {
+            window.openAuthModal();
+            document.querySelector(`.auth-tabs button[data-tab="${tab}"]`)?.click();
+        } else {
+            window.location.href = '/';
+        }
+    };
+    $('accGuestLoginBtn')?.addEventListener('click', () => openAuth('login'));
+    $('accGuestRegisterBtn')?.addEventListener('click', () => openAuth('register'));
+}
+
 // ---- Setup Forms ----
 function setupForms() {
     // Wire form listeners (defined at top-level below)
@@ -729,14 +744,6 @@ function setupNavigation() {
         if (confirm('Log out of your account?')) {
             clearAuth();
         }
-    });
-
-    // Guest buttons
-    $('accGuestLoginBtn')?.addEventListener('click', () => {
-        window.location.href = '/';
-    });
-    $('accGuestRegisterBtn')?.addEventListener('click', () => {
-        window.location.href = '/';
     });
 
     // Coupon tabs

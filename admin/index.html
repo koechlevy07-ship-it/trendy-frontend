@@ -5608,6 +5608,17 @@ bank: gc('payStoreBank')
                     images
                 };
             }
+            const missing=[];
+            if(!data.name) missing.push('name');
+            if(!(Number(data.price)>0)) missing.push('price');
+            if(!data.category) missing.push('category');
+            if(!images.length) missing.push('at least one image');
+            if(missing.length){
+                if(saveBtn){saveBtn.disabled=false;saveBtn.textContent='Save Product';}
+                showToast('Please complete: '+missing.join(', '));
+                return;
+            }
+            if(!data.slug) data.slug=String(data.name).toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
             try{
                 const url=id?`${API_URL}/products/${id}`:`${API_URL}/products`;
                 const method=id?'PUT':'POST';
@@ -6853,7 +6864,7 @@ bank: gc('payStoreBank')
         async function loadFeaturedProducts() {
             featuredCurrentSection = document.querySelector('#featuredFilterTabs .active')?.dataset?.section || 'featured';
             try {
-                const res = await fetch(`${API_URL}/products?featured=true&limit=50`, { headers: getHeaders() });
+                const res = await fetch(`${API_URL}/products?limit=100`, { headers: getHeaders() });
                 if (!res.ok) throw new Error('Failed');
                 const d = await res.json();
                 let products = d.data || d || [];
