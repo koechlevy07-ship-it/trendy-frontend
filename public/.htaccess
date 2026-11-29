@@ -15,6 +15,7 @@ ErrorDocument 404 /404.html
     RewriteBase /
 
     # Canonical host: always use www and HTTPS.
+    RewriteCond %{HTTP:X-Forwarded-Host} ^trendywardrobe\.co\.ke$ [NC,OR]
     RewriteCond %{HTTP_HOST} ^trendywardrobe\.co\.ke$ [NC]
     RewriteRule ^ https://www.trendywardrobe.co.ke%{REQUEST_URI} [R=301,L,NE,QSA]
 
