@@ -1,0 +1,108 @@
+# Trendy Wardrobe — Apache / cPanel / DirectAdmin routing
+# Equivalent of vercel.json cleanUrls + rewrites + cache headers.
+
+Options -Indexes
+DirectoryIndex index.html
+
+ErrorDocument 404 /404.html
+
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Canonical admin URL.
+    RewriteCond %{THE_REQUEST} \s/+admin/index\.html[\s?] [NC]
+    RewriteRule ^admin/index\.html$ /admin/ [R=301,L,NE,QSA]
+
+    # Clean URLs: /about.html -> /about (keeps query strings).
+    RewriteCond %{THE_REQUEST} \s/+(.*?)\.html[\s?] [NC]
+    RewriteRule ^ /%1 [R=301,L,NE,QSA]
+
+    # Manifest alias.
+    RewriteRule ^manifest\.webmanifest$ /manifest.json [L]
+
+    # Admin routes. Real files such as /admin/assets/js/rbac.js stay untouched.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^admin/(.*)$ /admin/index.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^admin/?$ /admin/index.html [L]
+
+    # Storefront clean routes.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^collections/?$ /index.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^contact/?$ /contact.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^about/?$ /about.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^terms/?$ /terms.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^privacy/?$ /privacy.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^product-details(/.*)?$ /product-details.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^cart/?$ /cart.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^checkout/?$ /checkout.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^wishlist/?$ /wishlist.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^account/?$ /account.html [L]
+
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^order-confirmation/?$ /order-confirmation.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+    # HTML and service worker must always be fresh.
+    <FilesMatch "\.html$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set X-Content-Type-Options "nosniff"
+        Header set X-Frame-Options "DENY"
+        Header set X-XSS-Protection "1; mode=block"
+        Header set Referrer-Policy "strict-origin-when-cross-origin"
+    </FilesMatch>
+
+    <FilesMatch "^sw\.js$">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+
+    # Hashed/versioned static assets can be cached hard.
+    <FilesMatch "\.(ico|png|jpe?g|gif|svg|webp|css|woff2?|ttf)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+
+    <FilesMatch "\.js$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+        Header set X-Content-Type-Options "nosniff"
+    </FilesMatch>
+</IfModule>
