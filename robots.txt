@@ -13,7 +13,7 @@ Disallow: /.git/
 Crawl-delay: 1
 
 # Sitemaps
-Sitemap: https://trendy-frontend-ashen.vercel.app/sitemap.xml
+Sitemap: https://trendywardrobe.co.ke/sitemap.xml
 
 # Googlebot
 User-agent: Googlebot
