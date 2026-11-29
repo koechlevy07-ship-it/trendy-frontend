@@ -97,11 +97,6 @@ ErrorDocument 404 /404.html
         Header set Referrer-Policy "strict-origin-when-cross-origin"
     </FilesMatch>
 
-    <FilesMatch "^sw\.js$">
-        Header set Cache-Control "no-cache, no-store, must-revalidate"
-        Header set X-Content-Type-Options "nosniff"
-    </FilesMatch>
-
     # Hashed/versioned static assets can be cached hard.
     <FilesMatch "\.(ico|png|jpe?g|gif|svg|webp|css|woff2?|ttf)$">
         Header set Cache-Control "public, max-age=31536000, immutable"
@@ -112,4 +107,10 @@ ErrorDocument 404 /404.html
         Header set Cache-Control "public, max-age=31536000, immutable"
         Header set X-Content-Type-Options "nosniff"
     </FilesMatch>
+
+    # Service worker must stay fresh. Keep this after the generic .js rule.
+    <Files "sw.js">
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set X-Content-Type-Options "nosniff"
+    </Files>
 </IfModule>
