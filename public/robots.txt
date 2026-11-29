@@ -13,7 +13,7 @@ Disallow: /.git/
 Crawl-delay: 1
 
 # Sitemaps
-Sitemap: https://trendywardrobe.co.ke/sitemap.xml
+Sitemap: https://www.trendywardrobe.co.ke/sitemap.xml
 
 # Googlebot
 User-agent: Googlebot

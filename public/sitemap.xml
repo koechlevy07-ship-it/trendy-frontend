@@ -3,102 +3,102 @@
         xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 
     <url>
-        <loc>https://trendywardrobe.co.ke/</loc>
+        <loc>https://www.trendywardrobe.co.ke/</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>daily</changefreq>
         <priority>1.0</priority>
         <image:image>
-            <image:loc>https://trendywardrobe.co.ke/favicon.svg</image:loc>
+            <image:loc>https://www.trendywardrobe.co.ke/favicon.svg</image:loc>
             <image:title>Trendy Wardrobe — Luxury Fashion Store</image:title>
         </image:image>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?category=trench-coats</loc>
+        <loc>https://www.trendywardrobe.co.ke/?category=trench-coats</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.9</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?category=wardrobe-essentials</loc>
+        <loc>https://www.trendywardrobe.co.ke/?category=wardrobe-essentials</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.9</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?category=designer-shoes</loc>
+        <loc>https://www.trendywardrobe.co.ke/?category=designer-shoes</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.9</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?category=formal-wear</loc>
+        <loc>https://www.trendywardrobe.co.ke/?category=formal-wear</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?category=casual-wear</loc>
+        <loc>https://www.trendywardrobe.co.ke/?category=casual-wear</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?category=accessories</loc>
+        <loc>https://www.trendywardrobe.co.ke/?category=accessories</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?gender=men</loc>
+        <loc>https://www.trendywardrobe.co.ke/?gender=men</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?gender=women</loc>
+        <loc>https://www.trendywardrobe.co.ke/?gender=women</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.8</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/?gender=kids</loc>
+        <loc>https://www.trendywardrobe.co.ke/?gender=kids</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>weekly</changefreq>
         <priority>0.7</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/contact</loc>
+        <loc>https://www.trendywardrobe.co.ke/contact</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.8</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/about</loc>
+        <loc>https://www.trendywardrobe.co.ke/about</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>monthly</changefreq>
         <priority>0.7</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/terms</loc>
+        <loc>https://www.trendywardrobe.co.ke/terms</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>yearly</changefreq>
         <priority>0.3</priority>
     </url>
 
     <url>
-        <loc>https://trendywardrobe.co.ke/privacy</loc>
+        <loc>https://www.trendywardrobe.co.ke/privacy</loc>
         <lastmod>2026-07-18</lastmod>
         <changefreq>yearly</changefreq>
         <priority>0.3</priority>
