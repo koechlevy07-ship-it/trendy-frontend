@@ -1175,6 +1175,13 @@
         .hero-content .btn-secondary-cta { padding: 9px 20px; font-size: 0.6rem; min-height: 44px; }
     }
 
+    /* SHORT PHONES — keep hero CTA and slide dots above the fixed bottom nav */
+    @media (max-width: 768px) and (max-height: 800px) {
+        .hero-bg { padding-bottom: 82%; }
+        .hero-content { padding-top: 18px; padding-bottom: 22px; }
+        .hero-indicators { padding-top: 10px; }
+    }
+
     @media (max-width: 768px) and (orientation: landscape) {
         .hero {
             min-height: auto;
