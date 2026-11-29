@@ -80,7 +80,14 @@ ErrorDocument 404 /404.html
     RewriteRule ^order-confirmation/?$ /order-confirmation.html [L]
 </IfModule>
 
+<IfModule mod_setenvif.c>
+    SetEnvIfNoCase Request_URI "^/admin(/|$)" ADMIN_PATH
+</IfModule>
+
 <IfModule mod_headers.c>
+    # Admin must never be indexed, even if linked externally.
+    Header set X-Robots-Tag "noindex, nofollow, noarchive" env=ADMIN_PATH
+
     # HTML and service worker must always be fresh.
     <FilesMatch "\.html$">
         Header set Cache-Control "no-cache, no-store, must-revalidate"
