@@ -22,6 +22,41 @@ function isProductAvailable(product) {
     return false;
 }
 
+// ---- Variant Stock Helpers ----
+// Variants are optional. When the API supplies them, stock is shown per
+// selected size/color. Without variants we fall back to product-level stock.
+function getVariantList(product) {
+    return (product && Array.isArray(product.variants)) ? product.variants : [];
+}
+
+function getVariantStockValue(variant) {
+    if (!variant) return null;
+    const raw = variant.stock !== undefined ? variant.stock
+        : (variant.stockQuantity !== undefined ? variant.stockQuantity : variant.quantity);
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(0, n) : null;
+}
+
+function findVariant(product, size, color) {
+    const list = getVariantList(product);
+    if (!list.length) return null;
+    const norm = v => String(v || '').trim().toLowerCase();
+    const wantSize = norm(size);
+    const wantColor = norm(color);
+    return list.find(v => {
+        const vSize = norm(v.size);
+        const vColor = norm(v.color);
+        const sizeOk = !wantSize || !vSize || vSize === wantSize;
+        const colorOk = !wantColor || !vColor || vColor === wantColor;
+        return sizeOk && colorOk;
+    }) || null;
+}
+
+function getVariantStock(product, size, color) {
+    const variant = findVariant(product, size, color);
+    return variant ? getVariantStockValue(variant) : null;
+}
+
 // ---- Auth ----
 function getToken() { return localStorage.getItem('token'); }
 function getUser() { const u = localStorage.getItem('user'); return u ? JSON.parse(u) : null; }
@@ -117,17 +152,20 @@ function addToCart(product) {
     const qty = product.quantity || 1;
     const size = product.size || '';
     const color = product.color || '';
-    const effectiveStock = getEffectiveStock(product);
+    const variantStock = getVariantStock(product, size, color);
+    const effectiveStock = variantStock !== null ? variantStock : getEffectiveStock(product);
+    const optionLabel = [size, color].filter(Boolean).join(' / ');
+    const optionSuffix = (variantStock !== null && optionLabel) ? ` for ${optionLabel}` : '';
     const idx = items.findIndex(i => i.id === product._id && i.size === size && i.color === color);
     if (idx > -1) {
         if (items[idx].quantity + qty > effectiveStock) {
-            showToast(`Only ${effectiveStock} available`, 'error');
+            showToast(`Only ${effectiveStock} available${optionSuffix}`, 'error');
             return;
         }
         items[idx].quantity += qty;
     } else {
         if (effectiveStock < 1) {
-            showToast('Out of stock', 'error');
+            showToast(`Out of stock${optionSuffix}`, 'error');
             return;
         }
         items.push({
@@ -439,21 +477,8 @@ function renderProduct(p) {
     // Sizes
     renderSizes(p);
 
-    // Stock
-    const stockEl = $('pdStock');
-    if (!inStock) {
-        stockEl.className = 'pd-stock out-of-stock';
-        stockEl.innerHTML = '<i class="fas fa-times-circle"></i> Out of Stock';
-        $('pdAddToCart').disabled = true;
-        $('pdBuyNow').disabled = true;
-    } else if (effectiveStock <= 5) {
-        stockEl.className = 'pd-stock low-stock';
-        stockEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> Only ${effectiveStock} left in stock`;
-    } else {
-        stockEl.className = 'pd-stock in-stock';
-        stockEl.innerHTML = `<i class="fas fa-check-circle"></i> In Stock — ${effectiveStock} available`;
-    }
-    if (qtyInput) qtyInput.max = effectiveStock || 1;
+    // Stock (per selected size/color when variant data is available)
+    updateStockDisplay(p);
 
     // Delivery info
     if (p.deliveryEstimate) {
@@ -676,6 +701,7 @@ function renderColors(p) {
             chip.classList.add('active');
             chip.setAttribute('aria-pressed', 'true');
             nameEl.textContent = chip.dataset.color;
+            updateStockDisplay(p);
         });
     });
 }
@@ -703,8 +729,51 @@ function renderSizes(p) {
             chip.classList.add('active');
             chip.setAttribute('aria-pressed', 'true');
             nameEl.textContent = chip.dataset.size;
+            updateStockDisplay(p);
         });
     });
+}
+
+// ---- Stock display for the selected size/color ----
+function updateStockDisplay(p) {
+    const stockEl = $('pdStock');
+    if (!stockEl) return;
+
+    const addBtn = $('pdAddToCart');
+    const buyBtn = $('pdBuyNow');
+    const size = document.querySelector('.pd-size-chip.active')?.dataset.size || '';
+    const color = document.querySelector('.pd-color-chip.active')?.dataset.color || '';
+    const variantStock = getVariantStock(p, size, color);
+    const hasVariantStock = variantStock !== null;
+    const available = hasVariantStock ? variantStock : getEffectiveStock(p);
+    const optionLabel = [size, color].filter(Boolean).join(' / ');
+    const suffix = (hasVariantStock && optionLabel) ? ` for ${optionLabel}` : '';
+    const variants = getVariantList(p);
+    const variantTotal = variants.reduce((sum, v) => sum + (getVariantStockValue(v) || 0), 0);
+    const productAvailable = variants.length ? variantTotal > 0 : getEffectiveStock(p) > 0;
+    const canBuy = productAvailable && available > 0;
+
+    if (!canBuy) {
+        stockEl.className = 'pd-stock out-of-stock';
+        stockEl.innerHTML = `<i class="fas fa-times-circle"></i> Out of Stock${suffix}`;
+    } else if (available <= 5) {
+        stockEl.className = 'pd-stock low-stock';
+        stockEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> Only ${available} left${suffix}`;
+    } else {
+        stockEl.className = 'pd-stock in-stock';
+        stockEl.innerHTML = `<i class="fas fa-check-circle"></i> In Stock — ${available} available${suffix}`;
+    }
+
+    if (addBtn) addBtn.disabled = !canBuy;
+    if (buyBtn) buyBtn.disabled = !canBuy;
+
+    const input = $('pdQtyInput');
+    if (input) {
+        const max = Math.max(1, available || 1);
+        input.max = max;
+        const current = parseInt(input.value) || 1;
+        if (current > max) input.value = max;
+    }
 }
 
 // ---- Flash Sale Timer ----
