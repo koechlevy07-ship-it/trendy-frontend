@@ -1,0 +1,59 @@
+name: Frontend CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - dev
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static site
+        run: npm run build
+
+      - name: Verify required deployment files
+        run: |
+          set -e
+          test -f public/index.html
+          test -f public/.htaccess
+          test -f public/admin/index.html
+          test -f public/sw.js
+          test -f public/sitemap.xml
+          test -f public/robots.txt
+          echo "Required deployment files exist."
+
+      - name: Check canonical URLs use www
+        run: |
+          set -e
+          if grep -R -n '<link rel="canonical" href="https://trendywardrobe.co.ke' public --include='*.html'; then
+            echo "ERROR: Apex canonical URL found. Canonical URLs must use https://www.trendywardrobe.co.ke."
+            exit 1
+          fi
+          echo "Canonical URL check passed."
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-public
+          path: public/
+          retention-days: 7

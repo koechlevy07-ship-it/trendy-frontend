@@ -1,0 +1,87 @@
+name: Deploy Frontend to HostAfrica
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-frontend
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy production frontend
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check deployment secrets
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ secrets.FTP_SERVER_DIR }}
+        run: |
+          set -e
+          test -n "$FTP_SERVER"
+          test -n "$FTP_USERNAME"
+          test -n "$FTP_PASSWORD"
+          test -n "$FTP_SERVER_DIR"
+          echo "FTP deployment secrets are configured."
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build static site
+        run: npm run build
+
+      - name: Verify required deployment files
+        run: |
+          set -e
+          test -f public/index.html
+          test -f public/.htaccess
+          test -f public/admin/index.html
+          test -f public/sw.js
+          test -f public/sitemap.xml
+          test -f public/robots.txt
+
+      - name: Deploy to HostAfrica via FTPS
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./public/
+          server-dir: ${{ secrets.FTP_SERVER_DIR }}
+          dangerous-clean-slate: false
+
+      - name: Smoke test production
+        run: |
+          set -e
+
+          homepage_code="$(curl -sS -o /dev/null -w '%{http_code}' https://www.trendywardrobe.co.ke/)"
+          about_code="$(curl -sS -o /dev/null -w '%{http_code}' https://www.trendywardrobe.co.ke/about)"
+          admin_code="$(curl -sS -o /dev/null -w '%{http_code}' https://www.trendywardrobe.co.ke/admin/)"
+          apex_code="$(curl -sS -o /dev/null -w '%{http_code}' http://trendywardrobe.co.ke/)"
+
+          test "$homepage_code" = "200"
+          test "$about_code" = "200"
+          test "$admin_code" = "401"
+          test "$apex_code" = "301"
+
+          curl -fsS https://trendy-backend-jq27.onrender.com/api/health \
+            | grep -Eq '"status"[[:space:]]*:[[:space:]]*"ok"'
+
+          echo "Production smoke tests passed."
