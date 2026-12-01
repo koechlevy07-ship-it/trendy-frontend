@@ -2143,7 +2143,7 @@
                         <span>Stock per Size / Color</span>
                         <button type="button" id="generateVariantsBtn" style="padding:6px 12px;border:1px solid var(--gold);background:transparent;color:var(--gold);border-radius:4px;font-size:0.75rem;font-weight:600;cursor:pointer;">Generate from sizes &amp; colors</button>
                     </label>
-                    <p style="font-size:0.75rem;color:var(--text-muted);margin:6px 0 10px;">Set the quantity available for each option customers can select. Leave this section empty to use the total stock above.</p>
+                    <p style="font-size:0.75rem;color:var(--text-muted);margin:6px 0 10px;">Set the quantity available for each option customers can select. Leave this section empty to use the product's total stock. Works for trench coats too — generate uses the coat colour and sizes.</p>
                     <div id="variantsList"></div>
                 </div>
                 <div id="stdLimitedField" class="form-group"><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="productLimitedAvailable" /> Limited pieces available</label></div>
@@ -5434,8 +5434,12 @@ bank: gc('payStoreBank')
             return variants;
         }
         document.getElementById('generateVariantsBtn')?.addEventListener('click',()=>{
-            const sizes=(document.getElementById('productSizes').value||'').split(',').map(s=>s.trim()).filter(Boolean);
-            const colors=(document.getElementById('productColors').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+            const cat=document.getElementById('productCategory').value;
+            const isTrench=cat&&cat.toLowerCase().includes('trench');
+            const sizes=((isTrench?document.getElementById('tcSize').value:document.getElementById('productSizes').value)||'').split(',').map(s=>s.trim()).filter(Boolean);
+            const colors=isTrench
+                ? [document.getElementById('tcColor').value.trim()].filter(Boolean)
+                : (document.getElementById('productColors').value||'').split(',').map(s=>s.trim()).filter(Boolean);
             if(!sizes.length&&!colors.length){showToast('Add sizes or colors first');return;}
             const existing={};getVariants().forEach(v=>{existing[`${v.size}|${v.color}`]=v.stock;});
             const list=document.getElementById('variantsList');list.innerHTML='';
@@ -5552,8 +5556,8 @@ bank: gc('payStoreBank')
             const isTrench=cat&&cat.toLowerCase().includes('trench');
             const el=id=>{const e=document.getElementById(id);if(e)e.style.display='';return e;};
             el('stdNameField');el('stdSlugField');el('stdStockField');el('stdSizesField');el('stdColorsField');el('stdVariantsField');el('stdOriginalPriceField');el('stdLimitedField');
-            if(isTrench){['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdVariantsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});}
-            else{['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdVariantsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});}
+            if(isTrench){['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});}
+            else{['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});}
             const desc=document.getElementById('productDescription');
             if(isTrench){desc.value=desc.value||'Premium trench coat';desc.removeAttribute('required');}
             else{desc.setAttribute('required','');}
