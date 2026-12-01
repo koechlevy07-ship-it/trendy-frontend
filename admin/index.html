@@ -2138,6 +2138,14 @@
                 <!-- Standard stock/sizes/colors (hidden for trench coats) -->
                 <div id="stdSizesField" class="form-group"><label>Sizes (comma separated)</label><input type="text" id="productSizes" placeholder="S, M, L, XL" /></div>
                 <div id="stdColorsField" class="form-group"><label>Colors (comma separated)</label><input type="text" id="productColors" placeholder="Black, Navy, Beige" /></div>
+                <div id="stdVariantsField" class="form-group" style="grid-column:1/-1;border-top:1px solid var(--border-light);padding-top:12px;">
+                    <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <span>Stock per Size / Color</span>
+                        <button type="button" id="generateVariantsBtn" style="padding:6px 12px;border:1px solid var(--gold);background:transparent;color:var(--gold);border-radius:4px;font-size:0.75rem;font-weight:600;cursor:pointer;">Generate from sizes &amp; colors</button>
+                    </label>
+                    <p style="font-size:0.75rem;color:var(--text-muted);margin:6px 0 10px;">Set the quantity available for each option customers can select. Leave this section empty to use the total stock above.</p>
+                    <div id="variantsList"></div>
+                </div>
                 <div id="stdLimitedField" class="form-group"><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="productLimitedAvailable" /> Limited pieces available</label></div>
                 <div id="stdLimitedPiecesField" class="form-group"><label>Limited Pieces</label><input type="number" id="productLimitedPieces" min="0" value="0" /></div>
                 <div class="form-group"><label>Short Description</label><input type="text" id="productShortDesc" placeholder="Brief tagline (max 300 chars)" maxlength="300" /></div>
@@ -5400,6 +5408,40 @@ bank: gc('payStoreBank')
             for(const row of rows){const k=row.querySelector('.spec-key')?.value?.trim();const v=row.querySelector('.spec-value')?.value?.trim();if(k||v)specs.push({key:k,value:v});}
             return specs;
         }
+        function addVariantRow(variant={}){
+            const list=document.getElementById('variantsList');if(!list)return;
+            const row=document.createElement('div');
+            row.style.cssText='display:grid;grid-template-columns:1fr 1fr 90px 30px;gap:8px;margin-bottom:6px;align-items:center;';
+            row.innerHTML=`<input class="v-size" type="text" placeholder="Size" value="${escHtml(variant.size||'')}" style="padding:6px 8px;border:1px solid var(--border-light);border-radius:4px;font-size:0.82rem;" /><input class="v-color" type="text" placeholder="Color" value="${escHtml(variant.color||'')}" style="padding:6px 8px;border:1px solid var(--border-light);border-radius:4px;font-size:0.82rem;" /><input class="v-stock" type="number" min="0" placeholder="Qty" value="${variant.stock===undefined||variant.stock===null?'':variant.stock}" style="padding:6px 8px;border:1px solid var(--border-light);border-radius:4px;font-size:0.82rem;" /><button type="button" title="Remove row" style="background:none;border:none;color:var(--error);cursor:pointer;font-size:1.1rem;">&times;</button>`;
+            row.querySelector('button').addEventListener('click',()=>row.remove());
+            list.appendChild(row);
+        }
+        function renderVariants(variants){
+            const list=document.getElementById('variantsList');if(!list)return;
+            list.innerHTML='';
+            (variants||[]).forEach(v=>addVariantRow(v));
+        }
+        function getVariants(){
+            const rows=document.getElementById('variantsList')?.children||[];const variants=[];
+            for(const row of rows){
+                const size=row.querySelector('.v-size')?.value?.trim()||'';
+                const color=row.querySelector('.v-color')?.value?.trim()||'';
+                const raw=row.querySelector('.v-stock')?.value;
+                const stock=parseInt(raw,10);
+                if(!size&&!color)continue;
+                variants.push({size,color,stock:Number.isFinite(stock)&&stock>=0?stock:0});
+            }
+            return variants;
+        }
+        document.getElementById('generateVariantsBtn')?.addEventListener('click',()=>{
+            const sizes=(document.getElementById('productSizes').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+            const colors=(document.getElementById('productColors').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+            if(!sizes.length&&!colors.length){showToast('Add sizes or colors first');return;}
+            const existing={};getVariants().forEach(v=>{existing[`${v.size}|${v.color}`]=v.stock;});
+            const list=document.getElementById('variantsList');list.innerHTML='';
+            (sizes.length?sizes:['']).forEach(size=>(colors.length?colors:['']).forEach(color=>addVariantRow({size,color,stock:existing[`${size}|${color}`]})));
+            showToast(`${list.children.length} variant rows ready`);
+        });
         document.getElementById('productFlashSale')?.addEventListener('change',function(){document.getElementById('flashSaleFields').style.display=this.checked?'':'none';});
         document.getElementById('productInstallment')?.addEventListener('change',function(){document.getElementById('installmentFields').style.display=this.checked?'':'none';});
         document.getElementById('productScheduled')?.addEventListener('change',function(){document.getElementById('scheduledFields').style.display=this.checked?'':'none';});
@@ -5451,6 +5493,7 @@ bank: gc('payStoreBank')
             loadCategories().then(()=>{populateCategorySelect();document.getElementById('productCategory').value=p.category||'';toggleTrenchFields();});
             document.getElementById('productGender').value=p.gender||'unisex';
             document.getElementById('productSizes').value=(p.sizes||[]).join(', '); document.getElementById('productColors').value=(p.colors||[]).join(', ');
+            renderVariants(p.variants||[]);
             document.getElementById('tcColor').value=(p.colors||[])[0]||'';
             document.getElementById('tcSize').value=(p.sizes||[]).join(', ');
             document.getElementById('tcOriginalPrice').value=p.originalPrice||'';
@@ -5500,6 +5543,7 @@ bank: gc('payStoreBank')
             document.getElementById('productOgImage').value='';
             document.getElementById('productCanonicalUrl').value='';
             document.getElementById('specificationsList').innerHTML='';
+            document.getElementById('variantsList').innerHTML='';
             await loadCategories(); populateCategorySelect(); document.getElementById('productFormModal').classList.add('show');
             toggleTrenchFields();
         });
@@ -5507,9 +5551,9 @@ bank: gc('payStoreBank')
             const cat=document.getElementById('productCategory').value;
             const isTrench=cat&&cat.toLowerCase().includes('trench');
             const el=id=>{const e=document.getElementById(id);if(e)e.style.display='';return e;};
-            el('stdNameField');el('stdSlugField');el('stdStockField');el('stdSizesField');el('stdColorsField');el('stdOriginalPriceField');el('stdLimitedField');
-            if(isTrench){['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});}
-            else{['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});}
+            el('stdNameField');el('stdSlugField');el('stdStockField');el('stdSizesField');el('stdColorsField');el('stdVariantsField');el('stdOriginalPriceField');el('stdLimitedField');
+            if(isTrench){['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdVariantsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});}
+            else{['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdVariantsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});}
             const desc=document.getElementById('productDescription');
             if(isTrench){desc.value=desc.value||'Premium trench coat';desc.removeAttribute('required');}
             else{desc.setAttribute('required','');}
@@ -5555,7 +5599,7 @@ bank: gc('payStoreBank')
                 const color=document.getElementById('tcColor').value.trim();
                 const sizes=document.getElementById('tcSize').value.split(',').map(s=>s.trim()).filter(Boolean);
                 const desc=document.getElementById('productDescription').value.trim()||'Premium trench coat';
-                data={name:desc,slug:desc.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''),description:desc,price:parseFloat(document.getElementById('productPrice').value),originalPrice:parseFloat(document.getElementById('tcOriginalPrice').value)||null,category:cat,gender:document.getElementById('productGender').value,sizes:sizes,colors:color?[color]:[],stock:0,ukSize:sizes[0]||'',limitedPieces:parseInt(document.getElementById('tcLimitedPieces').value)||0,preOrder:document.getElementById('tcPreOrder').checked,soldOut:document.getElementById('tcSoldOut').checked,limitedAvailable:document.getElementById('tcLimitedAvailable').checked,images};
+                data={name:desc,slug:desc.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''),description:desc,price:parseFloat(document.getElementById('productPrice').value),originalPrice:parseFloat(document.getElementById('tcOriginalPrice').value)||null,category:cat,gender:document.getElementById('productGender').value,sizes:sizes,colors:color?[color]:[],stock:0,ukSize:sizes[0]||'',limitedPieces:parseInt(document.getElementById('tcLimitedPieces').value)||0,preOrder:document.getElementById('tcPreOrder').checked,soldOut:document.getElementById('tcSoldOut').checked,limitedAvailable:document.getElementById('tcLimitedAvailable').checked,variants:getVariants(),images};
             } else {
                 data={
                     name:document.getElementById('productName').value.trim(),
@@ -5610,6 +5654,7 @@ bank: gc('payStoreBank')
                     ogImage:document.getElementById('productOgImage').value.trim()||null,
                     canonicalUrl:document.getElementById('productCanonicalUrl').value.trim()||null,
                     specifications:getSpecifications(),
+                    variants:getVariants(),
                     images
                 };
             }

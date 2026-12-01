@@ -43,18 +43,25 @@ function findVariant(product, size, color) {
     const norm = v => String(v || '').trim().toLowerCase();
     const wantSize = norm(size);
     const wantColor = norm(color);
+    if (!wantSize && !wantColor) return null;
+
+    const exact = list.find(v => norm(v.size) === wantSize && norm(v.color) === wantColor);
+    if (exact) return exact;
+
+    // Variants may leave one dimension blank to mean "any".
     return list.find(v => {
         const vSize = norm(v.size);
         const vColor = norm(v.color);
-        const sizeOk = !wantSize || !vSize || vSize === wantSize;
-        const colorOk = !wantColor || !vColor || vColor === wantColor;
-        return sizeOk && colorOk;
+        return (!vSize || vSize === wantSize) && (!vColor || vColor === wantColor);
     }) || null;
 }
 
 function getVariantStock(product, size, color) {
     const variant = findVariant(product, size, color);
-    return variant ? getVariantStockValue(variant) : null;
+    if (variant) return getVariantStockValue(variant);
+    // If variants exist but this combination was not added, it is unavailable.
+    if (getVariantList(product).length && (size || color)) return 0;
+    return null;
 }
 
 // ---- Auth ----
