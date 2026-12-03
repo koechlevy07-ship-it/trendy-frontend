@@ -5363,7 +5363,36 @@ bank: gc('payStoreBank')
             this.title=productViewMode==='grid'?'Table View':'Grid View';
             renderProductsTable();
         });
-        document.getElementById('exportProductsBtn')?.addEventListener('click',()=>{if(!allProducts.length){showToast('No products to export');return;}const headers=['Name','SKU','Brand','Category','Subcategory','Collection','Age Group','Gender','Price','Original Price','Stock','Status','Featured','New Arrival','Best Seller','Trending','Limited Edition','Flash Sale','Barcode','Discount Type','Discount Value','Allow Backorders','Reserved Stock','Seo Title','Tags'];const rows=allProducts.map(p=>[p.name,p.sku||'',p.brand||'',p.category||'',p.subcategory||'',p.collection||'',p.ageGroup||'',p.gender||'',p.price,p.originalPrice||'',p.stock,p.status,p.featured,p.isNewArrival,p.isBestSeller,p.isTrending,p.isLimitedEdition,p.flashSale,p.barcode||'',p.discountType||'',p.discountValue||'',p.allowBackorders,p.reservedStock,p.seoTitle||'',(p.tags||[]).join(';')]);const csv=[headers,...rows].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='products.csv';a.click();});
+        document.getElementById('exportProductsBtn')?.addEventListener('click', () => {
+            if (!allProducts.length) { showToast('No products to export'); return; }
+            const headers = ['Name','SKU','Brand','Category','Subcategory','Collection','Age Group','Gender','Variant SKU','Size','Color','Variant Stock','Price','Original Price','Total Stock','Status','Featured','New Arrival','Best Seller','Trending','Limited Edition','Flash Sale','Barcode','Discount Type','Discount Value','Allow Backorders','Reserved Stock','Seo Title','Tags'];
+            const cell = (value) => {
+                let text = value === null || value === undefined ? '' : String(value);
+                if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+                return '"' + text.replace(/"/g, '""') + '"';
+            };
+            const head = (p) => [p.name, p.sku || '', p.brand || '', p.category || '', p.subcategory || '', p.collection || '', p.ageGroup || '', p.gender || ''];
+            const tail = (p) => [p.originalPrice || '', p.stock || 0, p.status, p.featured, p.isNewArrival, p.isBestSeller, p.isTrending, p.isLimitedEdition, p.flashSale, p.barcode || '', p.discountType || '', p.discountValue || '', p.allowBackorders, p.reservedStock, p.seoTitle || '', (p.tags || []).join(';')];
+            const rows = [];
+            allProducts.forEach(p => {
+                const variants = Array.isArray(p.variants) ? p.variants : [];
+                if (!variants.length) {
+                    rows.push([...head(p), '', '', '', '', p.price, ...tail(p)]);
+                    return;
+                }
+                variants.forEach(v => {
+                    const price = (v.priceOverride === null || v.priceOverride === undefined) ? p.price : v.priceOverride;
+                    rows.push([...head(p), v.sku || '', v.size || '', v.color || '', Math.max(0, Number(v.stock) || 0), price, ...tail(p)]);
+                });
+            });
+            const csv = [headers, ...rows].map(r => r.map(cell).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'products.csv';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        });
         // Import CSV handler
         document.getElementById('importProductsBtn')?.addEventListener('click',()=>document.getElementById('csvImportInput').click());
         document.getElementById('csvImportInput')?.addEventListener('change',async function(){
@@ -6248,6 +6277,10 @@ bank: gc('payStoreBank')
                     ${refundStatus === 'requested' ? `<div style="margin-top:8px;display:flex;gap:8px;">
                         <button onclick="processRefund('${order._id}','approved')" style="background:var(--success);color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:0.8rem;font-weight:600;">Approve</button>
                         <button onclick="processRefund('${order._id}','rejected')" style="background:var(--error);color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:0.8rem;font-weight:600;">Reject</button>
+                    </div><p style="font-size:0.7rem;color:var(--text-muted);margin-top:6px;">Approval does not move money. Use Settle Refund after approval.</p>` : ''}
+                    ${refundStatus === 'approved' ? `<div style="margin-top:8px;">
+                        <button onclick="processRefundSettlement('${order._id}')" style="background:var(--error);color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:0.8rem;font-weight:600;">Settle Refund</button>
+                        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:6px;">Settlement records provider/offline evidence. Manual is disabled unless the owner enables it.</p>
                     </div>` : ''}
                 </div>` : ''}
                 ${order.cancelReason ? `<div class="detail-section" style="padding:10px;background:var(--error);color:#fff;border-radius:8px;margin-bottom:12px;"><strong>Cancel reason:</strong> ${escHtml(order.cancelReason)}</div>` : ''}
@@ -6265,7 +6298,8 @@ bank: gc('payStoreBank')
                     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
                         <button onclick="updateOrderStatusFromDetail('${order._id}')" class="btn-submit" style="font-size:0.8rem;">Update Status</button>
                         <button onclick="processReturn('${order._id}')" style="background:var(--warning);color:#000;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Process Return</button>
-                        ${refundStatus !== 'completed' && order.status !== 'refunded' && (['delivered','returned'].includes(order.status) || ['requested','approved'].includes(refundStatus)) ? `<button onclick="processRefund('${order._id}','completed')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Full Refund</button>` : ''}
+                        ${(!refundStatus || refundStatus === 'rejected') && ['delivered','returned'].includes(order.status) ? `<button onclick="processRefund('${order._id}','approved')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Approve Refund</button>` : ''}
+                        ${refundStatus === 'approved' ? `<button onclick="processRefundSettlement('${order._id}')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Settle Refund</button>` : ''}
                         <button onclick="printInvoiceForOrder('${order._id}')" style="background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-color);padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;"><i class="fas fa-print"></i> Invoice</button>
                     </div>
                 </div>`;
@@ -6340,6 +6374,38 @@ bank: gc('payStoreBank')
                 const res = await safeFetch(`${API_URL}/orders/${orderId}/refund`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ refundStatus, note }) });
                 if (!res.ok) throw new Error(await apiError(res, 'Refund failed'));
                 showToast(`Refund ${refundStatus}`);
+                document.getElementById('orderDetailModal').classList.remove('show');
+                loadOrders(); loadOrderStats(); loadDashboardData();
+            } catch (err) { showToast(err.message); }
+        }
+
+        // Settlement is separate from approval: it is the only step that records
+        // money movement. Provider settlement is for card/Stripe; manual is
+        // disabled unless the owner enables ALLOW_MANUAL_REFUND_SETTLEMENT.
+        async function processRefundSettlement(orderId) {
+            const method = prompt('Settlement method: type "provider" for automatic card/Stripe refund, or "manual" for an offline bank transfer.', 'provider');
+            if (method === null) return;
+            const normalized = String(method).trim().toLowerCase();
+            if (!['provider', 'manual'].includes(normalized)) {
+                showToast('Method must be "provider" or "manual"');
+                return;
+            }
+            const evidence = {};
+            if (normalized === 'manual') {
+                const reference = prompt('Manual settlement reference (bank transaction ID):');
+                if (!reference) { showToast('A manual settlement reference is required'); return; }
+                evidence.reference = reference;
+            }
+            const note = prompt('Optional settlement note:') || '';
+            try {
+                const res = await safeFetch(`${API_URL}/orders/${orderId}/refund/settle`, {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ method: normalized, evidence, note })
+                });
+                if (!res.ok) throw new Error(await apiError(res, 'Settlement failed'));
+                const data = await res.json();
+                showToast(data.settlement?.duplicate ? 'Refund already settled' : 'Refund settled');
                 document.getElementById('orderDetailModal').classList.remove('show');
                 loadOrders(); loadOrderStats(); loadDashboardData();
             } catch (err) { showToast(err.message); }
