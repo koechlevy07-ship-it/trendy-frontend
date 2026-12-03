@@ -1311,7 +1311,7 @@
                                     <button onclick="changeQty(${idx}, 1)" aria-label="Increase quantity">+</button>
                                 </div>
                             </div>
-                            <button class="remove-item" onclick="removeFromCart(${idx})" aria-label="Remove ${escHtml(item.name)} from cart"><i class="fas fa-times"></i></button>
+                            <button class="remove-item" onclick="removeFromCart(${idx})" aria-label="Remove ${escHtml(item.name)} from cart"><i class="fas fa-trash-alt"></i><span>Remove</span></button>
                         </div>
                     `;
             });

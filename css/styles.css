@@ -1890,8 +1890,29 @@
         }
         .mini-cart-item .item-qty button:hover { background: var(--color-gold); color: #fff; border-color: var(--color-gold); }
         .mini-cart-item .item-qty span { font-weight: 600; min-width: 20px; text-align: center; font-size: 0.85rem; }
-        .mini-cart-item .remove-item { background: none; border: none; font-size: 1.1rem; color: var(--text-secondary); cursor: pointer; padding: 4px; }
-        .mini-cart-item .remove-item:hover { color: #D81B60; }
+        .mini-cart-item .remove-item {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            min-width: 56px;
+            min-height: 46px;
+            padding: 4px 6px;
+            border: 1px solid #FECACA;
+            background: #FEF2F2;
+            border-radius: 6px;
+            color: #DC2626;
+            font-family: inherit;
+            font-size: 0.62rem;
+            font-weight: 700;
+            line-height: 1;
+            letter-spacing: 0.2px;
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s, border-color 0.2s;
+        }
+        .mini-cart-item .remove-item i { font-size: 0.9rem; }
+        .mini-cart-item .remove-item:hover { background: #DC2626; border-color: #DC2626; color: #fff; }
         .mini-cart .cart-total {
             display: flex;
             justify-content: space-between;
@@ -3552,7 +3573,7 @@
         /* MOBILE: Mini-cart quantity buttons smaller */
         @media (max-width: 390px) {
             .mini-cart-item .item-qty button { width: 32px; height: 32px; font-size: 0.9rem; }
-            .mini-cart-item .remove-item { min-width: 36px; min-height: 36px; }
+            .mini-cart-item .remove-item { min-width: 48px; min-height: 48px; font-size: 0.58rem; }
         }
 
         /* MOBILE: Bottom nav safe area */

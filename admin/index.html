@@ -2138,6 +2138,14 @@
                 <!-- Standard stock/sizes/colors (hidden for trench coats) -->
                 <div id="stdSizesField" class="form-group"><label>Sizes (comma separated)</label><input type="text" id="productSizes" placeholder="S, M, L, XL" /></div>
                 <div id="stdColorsField" class="form-group"><label>Colors (comma separated)</label><input type="text" id="productColors" placeholder="Black, Navy, Beige" /></div>
+                <div id="stdVariantsField" class="form-group" style="grid-column:1/-1;border-top:1px solid var(--border-light);padding-top:12px;">
+                    <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                        <span>Stock per Size / Color</span>
+                        <button type="button" id="generateVariantsBtn" style="padding:6px 12px;border:1px solid var(--gold);background:transparent;color:var(--gold);border-radius:4px;font-size:0.75rem;font-weight:600;cursor:pointer;">Generate from sizes &amp; colors</button>
+                    </label>
+                    <p style="font-size:0.75rem;color:var(--text-muted);margin:6px 0 10px;">Set the quantity available for each option customers can select. Leave this section empty to use the product's total stock. Works for trench coats too — generate uses the coat colour and sizes.</p>
+                    <div id="variantsList"></div>
+                </div>
                 <div id="stdLimitedField" class="form-group"><label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="productLimitedAvailable" /> Limited pieces available</label></div>
                 <div id="stdLimitedPiecesField" class="form-group"><label>Limited Pieces</label><input type="number" id="productLimitedPieces" min="0" value="0" /></div>
                 <div class="form-group"><label>Short Description</label><input type="text" id="productShortDesc" placeholder="Brief tagline (max 300 chars)" maxlength="300" /></div>
@@ -5355,7 +5363,36 @@ bank: gc('payStoreBank')
             this.title=productViewMode==='grid'?'Table View':'Grid View';
             renderProductsTable();
         });
-        document.getElementById('exportProductsBtn')?.addEventListener('click',()=>{if(!allProducts.length){showToast('No products to export');return;}const headers=['Name','SKU','Brand','Category','Subcategory','Collection','Age Group','Gender','Price','Original Price','Stock','Status','Featured','New Arrival','Best Seller','Trending','Limited Edition','Flash Sale','Barcode','Discount Type','Discount Value','Allow Backorders','Reserved Stock','Seo Title','Tags'];const rows=allProducts.map(p=>[p.name,p.sku||'',p.brand||'',p.category||'',p.subcategory||'',p.collection||'',p.ageGroup||'',p.gender||'',p.price,p.originalPrice||'',p.stock,p.status,p.featured,p.isNewArrival,p.isBestSeller,p.isTrending,p.isLimitedEdition,p.flashSale,p.barcode||'',p.discountType||'',p.discountValue||'',p.allowBackorders,p.reservedStock,p.seoTitle||'',(p.tags||[]).join(';')]);const csv=[headers,...rows].map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n');const blob=new Blob([csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='products.csv';a.click();});
+        document.getElementById('exportProductsBtn')?.addEventListener('click', () => {
+            if (!allProducts.length) { showToast('No products to export'); return; }
+            const headers = ['Name','SKU','Brand','Category','Subcategory','Collection','Age Group','Gender','Variant SKU','Size','Color','Variant Stock','Price','Original Price','Total Stock','Status','Featured','New Arrival','Best Seller','Trending','Limited Edition','Flash Sale','Barcode','Discount Type','Discount Value','Allow Backorders','Reserved Stock','Seo Title','Tags'];
+            const cell = (value) => {
+                let text = value === null || value === undefined ? '' : String(value);
+                if (/^[=+\-@\t\r]/.test(text)) text = "'" + text;
+                return '"' + text.replace(/"/g, '""') + '"';
+            };
+            const head = (p) => [p.name, p.sku || '', p.brand || '', p.category || '', p.subcategory || '', p.collection || '', p.ageGroup || '', p.gender || ''];
+            const tail = (p) => [p.originalPrice || '', p.stock || 0, p.status, p.featured, p.isNewArrival, p.isBestSeller, p.isTrending, p.isLimitedEdition, p.flashSale, p.barcode || '', p.discountType || '', p.discountValue || '', p.allowBackorders, p.reservedStock, p.seoTitle || '', (p.tags || []).join(';')];
+            const rows = [];
+            allProducts.forEach(p => {
+                const variants = Array.isArray(p.variants) ? p.variants : [];
+                if (!variants.length) {
+                    rows.push([...head(p), '', '', '', '', p.price, ...tail(p)]);
+                    return;
+                }
+                variants.forEach(v => {
+                    const price = (v.priceOverride === null || v.priceOverride === undefined) ? p.price : v.priceOverride;
+                    rows.push([...head(p), v.sku || '', v.size || '', v.color || '', Math.max(0, Number(v.stock) || 0), price, ...tail(p)]);
+                });
+            });
+            const csv = [headers, ...rows].map(r => r.map(cell).join(',')).join('\n');
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = 'products.csv';
+            a.click();
+            URL.revokeObjectURL(a.href);
+        });
         // Import CSV handler
         document.getElementById('importProductsBtn')?.addEventListener('click',()=>document.getElementById('csvImportInput').click());
         document.getElementById('csvImportInput')?.addEventListener('change',async function(){
@@ -5400,6 +5437,44 @@ bank: gc('payStoreBank')
             for(const row of rows){const k=row.querySelector('.spec-key')?.value?.trim();const v=row.querySelector('.spec-value')?.value?.trim();if(k||v)specs.push({key:k,value:v});}
             return specs;
         }
+        function addVariantRow(variant={}){
+            const list=document.getElementById('variantsList');if(!list)return;
+            const row=document.createElement('div');
+            row.style.cssText='display:grid;grid-template-columns:1fr 1fr 90px 30px;gap:8px;margin-bottom:6px;align-items:center;';
+            row.innerHTML=`<input class="v-size" type="text" placeholder="Size" value="${escHtml(variant.size||'')}" style="padding:6px 8px;border:1px solid var(--border-light);border-radius:4px;font-size:0.82rem;" /><input class="v-color" type="text" placeholder="Color" value="${escHtml(variant.color||'')}" style="padding:6px 8px;border:1px solid var(--border-light);border-radius:4px;font-size:0.82rem;" /><input class="v-stock" type="number" min="0" placeholder="Qty" value="${variant.stock===undefined||variant.stock===null?'':variant.stock}" style="padding:6px 8px;border:1px solid var(--border-light);border-radius:4px;font-size:0.82rem;" /><button type="button" title="Remove row" style="background:none;border:none;color:var(--error);cursor:pointer;font-size:1.1rem;">&times;</button>`;
+            row.querySelector('button').addEventListener('click',()=>row.remove());
+            list.appendChild(row);
+        }
+        function renderVariants(variants){
+            const list=document.getElementById('variantsList');if(!list)return;
+            list.innerHTML='';
+            (variants||[]).forEach(v=>addVariantRow(v));
+        }
+        function getVariants(){
+            const rows=document.getElementById('variantsList')?.children||[];const variants=[];
+            for(const row of rows){
+                const size=row.querySelector('.v-size')?.value?.trim()||'';
+                const color=row.querySelector('.v-color')?.value?.trim()||'';
+                const raw=row.querySelector('.v-stock')?.value;
+                const stock=parseInt(raw,10);
+                if(!size&&!color)continue;
+                variants.push({size,color,stock:Number.isFinite(stock)&&stock>=0?stock:0});
+            }
+            return variants;
+        }
+        document.getElementById('generateVariantsBtn')?.addEventListener('click',()=>{
+            const cat=document.getElementById('productCategory').value;
+            const isTrench=cat&&cat.toLowerCase().includes('trench');
+            const sizes=((isTrench?document.getElementById('tcSize').value:document.getElementById('productSizes').value)||'').split(',').map(s=>s.trim()).filter(Boolean);
+            const colors=isTrench
+                ? [document.getElementById('tcColor').value.trim()].filter(Boolean)
+                : (document.getElementById('productColors').value||'').split(',').map(s=>s.trim()).filter(Boolean);
+            if(!sizes.length&&!colors.length){showToast('Add sizes or colors first');return;}
+            const existing={};getVariants().forEach(v=>{existing[`${v.size}|${v.color}`]=v.stock;});
+            const list=document.getElementById('variantsList');list.innerHTML='';
+            (sizes.length?sizes:['']).forEach(size=>(colors.length?colors:['']).forEach(color=>addVariantRow({size,color,stock:existing[`${size}|${color}`]})));
+            showToast(`${list.children.length} variant rows ready`);
+        });
         document.getElementById('productFlashSale')?.addEventListener('change',function(){document.getElementById('flashSaleFields').style.display=this.checked?'':'none';});
         document.getElementById('productInstallment')?.addEventListener('change',function(){document.getElementById('installmentFields').style.display=this.checked?'':'none';});
         document.getElementById('productScheduled')?.addEventListener('change',function(){document.getElementById('scheduledFields').style.display=this.checked?'':'none';});
@@ -5451,6 +5526,7 @@ bank: gc('payStoreBank')
             loadCategories().then(()=>{populateCategorySelect();document.getElementById('productCategory').value=p.category||'';toggleTrenchFields();});
             document.getElementById('productGender').value=p.gender||'unisex';
             document.getElementById('productSizes').value=(p.sizes||[]).join(', '); document.getElementById('productColors').value=(p.colors||[]).join(', ');
+            renderVariants(p.variants||[]);
             document.getElementById('tcColor').value=(p.colors||[])[0]||'';
             document.getElementById('tcSize').value=(p.sizes||[]).join(', ');
             document.getElementById('tcOriginalPrice').value=p.originalPrice||'';
@@ -5500,6 +5576,7 @@ bank: gc('payStoreBank')
             document.getElementById('productOgImage').value='';
             document.getElementById('productCanonicalUrl').value='';
             document.getElementById('specificationsList').innerHTML='';
+            document.getElementById('variantsList').innerHTML='';
             await loadCategories(); populateCategorySelect(); document.getElementById('productFormModal').classList.add('show');
             toggleTrenchFields();
         });
@@ -5507,7 +5584,7 @@ bank: gc('payStoreBank')
             const cat=document.getElementById('productCategory').value;
             const isTrench=cat&&cat.toLowerCase().includes('trench');
             const el=id=>{const e=document.getElementById(id);if(e)e.style.display='';return e;};
-            el('stdNameField');el('stdSlugField');el('stdStockField');el('stdSizesField');el('stdColorsField');el('stdOriginalPriceField');el('stdLimitedField');
+            el('stdNameField');el('stdSlugField');el('stdStockField');el('stdSizesField');el('stdColorsField');el('stdVariantsField');el('stdOriginalPriceField');el('stdLimitedField');
             if(isTrench){['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});}
             else{['stdNameField','stdSlugField','stdStockField','stdSizesField','stdColorsField','stdOriginalPriceField','stdLimitedField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='';});['tcColorField','tcSizeField','tcOriginalPriceField','tcLimitedField','tcStatusField'].forEach(id=>{const e=document.getElementById(id);if(e)e.style.display='none';});}
             const desc=document.getElementById('productDescription');
@@ -5555,7 +5632,7 @@ bank: gc('payStoreBank')
                 const color=document.getElementById('tcColor').value.trim();
                 const sizes=document.getElementById('tcSize').value.split(',').map(s=>s.trim()).filter(Boolean);
                 const desc=document.getElementById('productDescription').value.trim()||'Premium trench coat';
-                data={name:desc,slug:desc.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''),description:desc,price:parseFloat(document.getElementById('productPrice').value),originalPrice:parseFloat(document.getElementById('tcOriginalPrice').value)||null,category:cat,gender:document.getElementById('productGender').value,sizes:sizes,colors:color?[color]:[],stock:0,ukSize:sizes[0]||'',limitedPieces:parseInt(document.getElementById('tcLimitedPieces').value)||0,preOrder:document.getElementById('tcPreOrder').checked,soldOut:document.getElementById('tcSoldOut').checked,limitedAvailable:document.getElementById('tcLimitedAvailable').checked,images};
+                data={name:desc,slug:desc.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''),description:desc,price:parseFloat(document.getElementById('productPrice').value),originalPrice:parseFloat(document.getElementById('tcOriginalPrice').value)||null,category:cat,gender:document.getElementById('productGender').value,sizes:sizes,colors:color?[color]:[],stock:0,ukSize:sizes[0]||'',limitedPieces:parseInt(document.getElementById('tcLimitedPieces').value)||0,preOrder:document.getElementById('tcPreOrder').checked,soldOut:document.getElementById('tcSoldOut').checked,limitedAvailable:document.getElementById('tcLimitedAvailable').checked,variants:getVariants(),images};
             } else {
                 data={
                     name:document.getElementById('productName').value.trim(),
@@ -5610,6 +5687,7 @@ bank: gc('payStoreBank')
                     ogImage:document.getElementById('productOgImage').value.trim()||null,
                     canonicalUrl:document.getElementById('productCanonicalUrl').value.trim()||null,
                     specifications:getSpecifications(),
+                    variants:getVariants(),
                     images
                 };
             }
@@ -6199,6 +6277,10 @@ bank: gc('payStoreBank')
                     ${refundStatus === 'requested' ? `<div style="margin-top:8px;display:flex;gap:8px;">
                         <button onclick="processRefund('${order._id}','approved')" style="background:var(--success);color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:0.8rem;font-weight:600;">Approve</button>
                         <button onclick="processRefund('${order._id}','rejected')" style="background:var(--error);color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:0.8rem;font-weight:600;">Reject</button>
+                    </div><p style="font-size:0.7rem;color:var(--text-muted);margin-top:6px;">Approval does not move money. Use Settle Refund after approval.</p>` : ''}
+                    ${refundStatus === 'approved' ? `<div style="margin-top:8px;">
+                        <button onclick="processRefundSettlement('${order._id}')" style="background:var(--error);color:#fff;border:none;padding:6px 14px;border-radius:4px;cursor:pointer;font-size:0.8rem;font-weight:600;">Settle Refund</button>
+                        <p style="font-size:0.7rem;color:var(--text-muted);margin-top:6px;">Settlement records provider/offline evidence. Manual is disabled unless the owner enables it.</p>
                     </div>` : ''}
                 </div>` : ''}
                 ${order.cancelReason ? `<div class="detail-section" style="padding:10px;background:var(--error);color:#fff;border-radius:8px;margin-bottom:12px;"><strong>Cancel reason:</strong> ${escHtml(order.cancelReason)}</div>` : ''}
@@ -6216,7 +6298,8 @@ bank: gc('payStoreBank')
                     <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;">
                         <button onclick="updateOrderStatusFromDetail('${order._id}')" class="btn-submit" style="font-size:0.8rem;">Update Status</button>
                         <button onclick="processReturn('${order._id}')" style="background:var(--warning);color:#000;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Process Return</button>
-                        ${refundStatus !== 'completed' && order.status !== 'refunded' && (['delivered','returned'].includes(order.status) || ['requested','approved'].includes(refundStatus)) ? `<button onclick="processRefund('${order._id}','completed')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Full Refund</button>` : ''}
+                        ${(!refundStatus || refundStatus === 'rejected') && ['delivered','returned'].includes(order.status) ? `<button onclick="processRefund('${order._id}','approved')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Approve Refund</button>` : ''}
+                        ${refundStatus === 'approved' ? `<button onclick="processRefundSettlement('${order._id}')" style="background:var(--error);color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;font-weight:600;">Settle Refund</button>` : ''}
                         <button onclick="printInvoiceForOrder('${order._id}')" style="background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border-color);padding:8px 16px;border-radius:6px;cursor:pointer;font-size:0.8rem;"><i class="fas fa-print"></i> Invoice</button>
                     </div>
                 </div>`;
@@ -6291,6 +6374,38 @@ bank: gc('payStoreBank')
                 const res = await safeFetch(`${API_URL}/orders/${orderId}/refund`, { method: 'PUT', headers: getHeaders(), body: JSON.stringify({ refundStatus, note }) });
                 if (!res.ok) throw new Error(await apiError(res, 'Refund failed'));
                 showToast(`Refund ${refundStatus}`);
+                document.getElementById('orderDetailModal').classList.remove('show');
+                loadOrders(); loadOrderStats(); loadDashboardData();
+            } catch (err) { showToast(err.message); }
+        }
+
+        // Settlement is separate from approval: it is the only step that records
+        // money movement. Provider settlement is for card/Stripe; manual is
+        // disabled unless the owner enables ALLOW_MANUAL_REFUND_SETTLEMENT.
+        async function processRefundSettlement(orderId) {
+            const method = prompt('Settlement method: type "provider" for automatic card/Stripe refund, or "manual" for an offline bank transfer.', 'provider');
+            if (method === null) return;
+            const normalized = String(method).trim().toLowerCase();
+            if (!['provider', 'manual'].includes(normalized)) {
+                showToast('Method must be "provider" or "manual"');
+                return;
+            }
+            const evidence = {};
+            if (normalized === 'manual') {
+                const reference = prompt('Manual settlement reference (bank transaction ID):');
+                if (!reference) { showToast('A manual settlement reference is required'); return; }
+                evidence.reference = reference;
+            }
+            const note = prompt('Optional settlement note:') || '';
+            try {
+                const res = await safeFetch(`${API_URL}/orders/${orderId}/refund/settle`, {
+                    method: 'POST',
+                    headers: getHeaders(),
+                    body: JSON.stringify({ method: normalized, evidence, note })
+                });
+                if (!res.ok) throw new Error(await apiError(res, 'Settlement failed'));
+                const data = await res.json();
+                showToast(data.settlement?.duplicate ? 'Refund already settled' : 'Refund settled');
                 document.getElementById('orderDetailModal').classList.remove('show');
                 loadOrders(); loadOrderStats(); loadDashboardData();
             } catch (err) { showToast(err.message); }
