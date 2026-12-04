@@ -667,8 +667,17 @@
         // ============================================================
         // ORDERS (Dashboard)
         // ============================================================
+        function normalizeOrdersPayload(payload) {
+            if (Array.isArray(payload)) return payload;
+            if (payload && Array.isArray(payload.data)) return payload.data;
+            if (payload && Array.isArray(payload.orders)) return payload.orders;
+            if (payload && Array.isArray(payload.result)) return payload.result;
+            return [];
+        }
+
         async function loadOrders() {
             const token = getToken();
+            if (!ordersListContainer) return;
             if (!token) {
                 ordersListContainer.innerHTML = '<p style="color:var(--text-secondary);">Please log in to see your orders.</p>';
                 return;
@@ -677,45 +686,57 @@
                 const res = await fetch(`${API_URL}/orders/my-orders`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                if (!res.ok) throw new Error('Failed to fetch orders');
-                const orders = await res.json();
-                renderOrders(orders, ordersListContainer);
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || 'Failed to fetch orders');
+                renderOrders(normalizeOrdersPayload(payload), ordersListContainer);
             } catch (err) {
                 ordersListContainer.innerHTML =
-                    `<p style="color:var(--text-secondary);">⚠️ Could not load orders. ${err.message}</p>`;
+                    `<p style="color:var(--text-secondary);">⚠️ Could not load orders. ${escHtml(err.message)}</p>`;
             }
         }
 
         function renderOrders(orders, container) {
-            if (!orders || orders.length === 0) {
+            if (!container) return;
+            const list = normalizeOrdersPayload(orders);
+            if (list.length === 0) {
                 container.innerHTML = `<div style="padding:20px 0;color:var(--text-secondary);">You haven't placed any orders yet.</div>`;
                 return;
             }
             let html = '';
-            orders.forEach(order => {
-                const statusClass = order.status || 'pending';
-                const itemsList = order.items ? order.items.map(item =>
-                    `${item.name} (x${item.quantity})`
-                ).join(', ') : '';
-                const discountText = order.discount ? ` (Discount: Ksh ${order.discount.toLocaleString()})` : '';
-                const canCancel = ['pending', 'confirmed'].includes(order.status);
-                const canRefund = order.status === 'delivered' && order.refundStatus === 'none';
-                const refundBadge = order.refundStatus !== 'none' ? `<span style="font-size:0.7rem;background:${order.refundStatus==='approved'||order.refundStatus==='completed'?'var(--success)':'var(--gold)'};color:${order.refundStatus==='rejected'?'#fff':'#000'};padding:2px 8px;border-radius:20px;margin-left:6px;">Refund: ${order.refundStatus}</span>` : '';
+            list.forEach(order => {
+                if (!order) return;
+                const orderId = order._id || order.id || '';
+                const status = String(order.status || 'pending').toLowerCase();
+                const statusClass = status.replace(/\s+/g, '-');
+                const items = Array.isArray(order.items) ? order.items : [];
+                const itemsList = items.map(item =>
+                    `${escHtml(item.name || 'Item')} (x${item.quantity || 1})`
+                ).join(', ');
+                const discount = Number(order.discount) || 0;
+                const discountText = discount ? ` (Discount: Ksh ${discount.toLocaleString()})` : '';
+                const canCancel = ['pending', 'confirmed'].includes(status);
+                const refundStatus = order.refundStatus || 'none';
+                const canRefund = status === 'delivered' && refundStatus === 'none';
+                const refundBadge = refundStatus !== 'none' ? `<span style="font-size:0.7rem;background:${refundStatus==='approved'||refundStatus==='completed'?'var(--success)':'var(--gold)'};color:${refundStatus==='rejected'?'#fff':'#000'};padding:2px 8px;border-radius:20px;margin-left:6px;">Refund: ${escHtml(refundStatus)}</span>` : '';
+                const createdAt = order.createdAt ? new Date(order.createdAt) : null;
+                const dateLabel = createdAt && !isNaN(createdAt.getTime()) ? createdAt.toLocaleDateString() : '';
+                const orderLabel = order.orderNumber || (orderId ? String(orderId).slice(-8).toUpperCase() : 'Order');
+                const orderIdAttr = escHtml(String(orderId));
                 html += `
-                        <div class="order-item" style="cursor:pointer;" onclick="openOrderDetail('${order._id}')">
+                        <div class="order-item" style="${orderId ? 'cursor:pointer;' : ''}" ${orderId ? `onclick="openOrderDetail('${orderIdAttr}')"` : ''}>
                             <div class="order-header">
-                                <span class="order-id">#${order.orderNumber || order._id.toString().slice(-8).toUpperCase()}</span>
-                                <span class="order-status ${statusClass}">${statusClass}</span>${refundBadge}
+                                <span class="order-id">#${escHtml(String(orderLabel))}</span>
+                                <span class="order-status ${escHtml(statusClass)}">${escHtml(status)}</span>${refundBadge}
                             </div>
                             <div class="order-header" style="margin-bottom:4px;">
-                                <span class="order-date">${new Date(order.createdAt).toLocaleDateString()}</span>
-                                <span class="order-total">Ksh ${(order.total || 0).toLocaleString()}${discountText}</span>
+                                <span class="order-date">${escHtml(dateLabel)}</span>
+                                <span class="order-total">Ksh ${(Number(order.total) || 0).toLocaleString()}${discountText}</span>
                             </div>
-                            ${order.couponCode ? `<div style="font-size:0.75rem;color:var(--color-gold);">Coupon: ${order.couponCode}</div>` : ''}
+                            ${order.couponCode ? `<div style="font-size:0.75rem;color:var(--color-gold);">Coupon: ${escHtml(order.couponCode)}</div>` : ''}
                             <div class="order-items">${itemsList || 'No items listed'}</div>
                             <div style="margin-top:8px;display:flex;gap:8px;" onclick="event.stopPropagation()">
-                                ${canCancel ? `<button onclick="cancelOrder('${order._id}')" style="background:var(--error);color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:0.75rem;cursor:pointer;font-weight:600;">Cancel Order</button>` : ''}
-                                ${canRefund ? `<button onclick="requestRefund('${order._id}')" style="background:var(--gold);color:#000;border:none;padding:6px 14px;border-radius:6px;font-size:0.75rem;cursor:pointer;font-weight:600;">Request Refund</button>` : ''}
+                                ${canCancel && orderId ? `<button onclick="cancelOrder('${orderIdAttr}')" style="background:var(--error);color:#fff;border:none;padding:6px 14px;border-radius:6px;font-size:0.75rem;cursor:pointer;font-weight:600;">Cancel Order</button>` : ''}
+                                ${canRefund && orderId ? `<button onclick="requestRefund('${orderIdAttr}')" style="background:var(--gold);color:#000;border:none;padding:6px 14px;border-radius:6px;font-size:0.75rem;cursor:pointer;font-weight:600;">Request Refund</button>` : ''}
                             </div>
                         </div>
                     `;
@@ -763,30 +784,35 @@
                 const res = await fetch(`${API_URL}/orders/my-orders`, {
                     headers: { 'Authorization': `Bearer ${token}` }
                 });
-                const data = await res.json();
-                const order = (data.data || data).find(o => o._id === orderId);
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || 'Failed to fetch orders');
+                const orders = normalizeOrdersPayload(payload);
+                const order = orders.find(o => String(o._id || o.id || '') === String(orderId));
                 if (!order) return;
                 const modal = document.getElementById('orderDetailModal');
                 const content = document.getElementById('orderDetailContent');
+                if (!modal || !content) return;
                 const statusSteps = ['pending', 'confirmed', 'processing', 'packed', 'shipped', 'delivered'];
-                const currentIdx = statusSteps.indexOf(order.status);
-                const timelineHtml = (order.timeline || []).map(t => `
+                const currentIdx = Math.max(0, statusSteps.indexOf(String(order.status || 'pending').toLowerCase()));
+                const timeline = Array.isArray(order.timeline) ? order.timeline : [];
+                const timelineHtml = timeline.map(t => `
                     <div style="display:flex;gap:12px;margin-bottom:16px;">
                         <div style="min-width:10px;">
                             <div style="width:10px;height:10px;border-radius:50%;background:var(--gold);margin-top:4px;"></div>
                         </div>
                         <div>
-                            <div style="font-size:0.8rem;font-weight:600;text-transform:capitalize;">${t.status}</div>
-                            <div style="font-size:0.75rem;color:var(--text-secondary);">${t.note || ''}</div>
-                            <div style="font-size:0.7rem;color:var(--text-muted);">${new Date(t.timestamp).toLocaleString()}</div>
+                            <div style="font-size:0.8rem;font-weight:600;text-transform:capitalize;">${escHtml(t.status || '')}</div>
+                            <div style="font-size:0.75rem;color:var(--text-secondary);">${escHtml(t.note || '')}</div>
+                            <div style="font-size:0.7rem;color:var(--text-muted);">${t.timestamp ? new Date(t.timestamp).toLocaleString() : ''}</div>
                         </div>
                     </div>
                 `).join('');
-                const itemsHtml = (order.items || []).map(i => `
+                const orderItems = Array.isArray(order.items) ? order.items : [];
+                const itemsHtml = orderItems.map(i => `
                     <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border-color);">
                         ${i.image ? `<img src="${i.image}" alt="${escHtml(i.name || 'Order item')}" style="width:40px;height:40px;border-radius:6px;object-fit:cover;" loading="lazy" />` : ''}
-                        <div style="flex:1;font-size:0.85rem;">${i.name} x${i.quantity}</div>
-                        <div style="font-size:0.85rem;font-weight:600;">Ksh ${(i.price * i.quantity).toLocaleString()}</div>
+                        <div style="flex:1;font-size:0.85rem;">${escHtml(i.name || 'Item')} x${i.quantity || 1}</div>
+                        <div style="font-size:0.85rem;font-weight:600;">Ksh ${((Number(i.price) || 0) * (i.quantity || 1)).toLocaleString()}</div>
                     </div>
                 `).join('');
                 content.innerHTML = `
@@ -795,17 +821,17 @@
                     </div>
                     ${order.trackingNumber ? `<div style="margin-bottom:12px;padding:10px;background:var(--bg-secondary);border-radius:8px;font-size:0.85rem;"><strong>Tracking:</strong> ${order.trackingNumber}</div>` : ''}
                     <div style="margin-bottom:16px;"><h4 style="font-size:0.9rem;margin-bottom:8px;">Items</h4>${itemsHtml}</div>
-                    <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.85rem;"><span>Subtotal</span><span>Ksh ${(order.subtotal || 0).toLocaleString()}</span></div>
-                    <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.85rem;"><span>Delivery</span><span>${order.deliveryFee === 0 ? 'Free' : 'Ksh ' + (order.deliveryFee || 0).toLocaleString()}</span></div>
-                    ${order.discount ? `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.85rem;color:var(--success);"><span>Discount</span><span>-Ksh ${order.discount.toLocaleString()}</span></div>` : ''}
-                    <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:1rem;font-weight:700;border-top:2px solid var(--border-color);margin-top:4px;"><span>Total</span><span>Ksh ${(order.total || 0).toLocaleString()}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.85rem;"><span>Subtotal</span><span>Ksh ${(Number(order.subtotal) || 0).toLocaleString()}</span></div>
+                    <div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.85rem;"><span>Delivery</span><span>${order.deliveryFee === 0 ? 'Free' : 'Ksh ' + (Number(order.deliveryFee) || 0).toLocaleString()}</span></div>
+                    ${Number(order.discount) ? `<div style="display:flex;justify-content:space-between;padding:6px 0;font-size:0.85rem;color:var(--success);"><span>Discount</span><span>-Ksh ${Number(order.discount).toLocaleString()}</span></div>` : ''}
+                    <div style="display:flex;justify-content:space-between;padding:8px 0;font-size:1rem;font-weight:700;border-top:2px solid var(--border-color);margin-top:4px;"><span>Total</span><span>Ksh ${(Number(order.total) || 0).toLocaleString()}</span></div>
                     <div style="margin-top:12px;padding:10px;background:var(--bg-secondary);border-radius:8px;font-size:0.8rem;">
-                        <div><strong>Payment:</strong> ${order.paymentMethod || 'Cash'}</div>
-                        <div><strong>Address:</strong> ${order.shippingAddress?.fullName || ''}, ${order.shippingAddress?.address || ''}, ${order.shippingAddress?.city || ''}</div>
-                        <div><strong>Phone:</strong> ${order.shippingAddress?.phone || ''}</div>
+                        <div><strong>Payment:</strong> ${escHtml(order.paymentMethod || 'Cash')}</div>
+                        <div><strong>Address:</strong> ${escHtml(order.shippingAddress?.fullName || '')}, ${escHtml(order.shippingAddress?.address || '')}, ${escHtml(order.shippingAddress?.city || '')}</div>
+                        <div><strong>Phone:</strong> ${escHtml(order.shippingAddress?.phone || '')}</div>
                     </div>
-                    ${order.cancelReason ? `<div style="margin-top:10px;padding:10px;background:#fff3f3;border-radius:8px;font-size:0.8rem;color:var(--error);"><strong>Cancellation reason:</strong> ${order.cancelReason}</div>` : ''}
-                    ${order.refundStatus !== 'none' ? `<div style="margin-top:10px;padding:10px;background:${order.refundStatus==='approved'?'#f0fff0':'#fff8e1'};border-radius:8px;font-size:0.8rem;"><strong>Refund:</strong> ${order.refundStatus} - Ksh ${(order.refundAmount||0).toLocaleString()}</div>` : ''}
+                    ${order.cancelReason ? `<div style="margin-top:10px;padding:10px;background:#fff3f3;border-radius:8px;font-size:0.8rem;color:var(--error);"><strong>Cancellation reason:</strong> ${escHtml(order.cancelReason)}</div>` : ''}
+                    ${order.refundStatus && order.refundStatus !== 'none' ? `<div style="margin-top:10px;padding:10px;background:${order.refundStatus==='approved'?'#f0fff0':'#fff8e1'};border-radius:8px;font-size:0.8rem;"><strong>Refund:</strong> ${escHtml(order.refundStatus)} - Ksh ${(Number(order.refundAmount) || 0).toLocaleString()}</div>` : ''}
                     <h4 style="font-size:0.9rem;margin:16px 0 8px;">Order Timeline</h4>
                     ${timelineHtml || '<p style="font-size:0.8rem;color:var(--text-muted);">No timeline events yet.</p>'}
                 `;

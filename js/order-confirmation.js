@@ -13,14 +13,29 @@ function getToken() { return localStorage.getItem('token'); }
 function getUser() { const u = localStorage.getItem('user'); return u ? JSON.parse(u) : null; }
 function isLoggedIn() { return !!getToken(); }
 
-function authFetch(url, opts = {}) {
+async function authFetch(url, opts = {}) {
     const token = getToken();
-    if (!token) return Promise.reject(new Error('Not logged in'));
+    if (!token) throw new Error('Please sign in to view your order.');
     const headers = { ...(opts.headers || {}), 'Authorization': `Bearer ${token}` };
-    return fetch(url, { ...opts, headers }).then(res => {
-        if (res.status === 401 || res.status === 403) throw new Error('Session expired');
-        return res;
-    });
+    const res = await fetch(url, { ...opts, headers });
+    if (!res.ok) {
+        let message = '';
+        try {
+            const payload = await res.json();
+            message = payload && payload.message ? payload.message : '';
+        } catch (e) { /* response was not JSON */ }
+        const fallback = res.status === 401
+            ? 'Your session has expired. Please sign in again.'
+            : res.status === 403
+                ? 'You do not have access to this order.'
+                : res.status === 404
+                    ? 'Order not found.'
+                    : 'Could not load order details. Please try again.';
+        const error = new Error(res.status >= 500 ? fallback : (message || fallback));
+        error.status = res.status;
+        throw error;
+    }
+    return res;
 }
 
 function showToast(msg, type) {
@@ -55,34 +70,92 @@ async function loadOrder() {
         return;
     }
 
-    try {
-        let order;
+    async function fetchOrder(url) {
+        const res = await authFetch(url);
+        const data = await res.json().catch(() => ({}));
+        return data.data || data.order || data;
+    }
 
-        if (orderId) {
-            const res = await authFetch(`${API_URL}/orders/${orderId}`);
-            if (!res.ok) throw new Error('Order not found');
-            const data = await res.json();
-            order = data.data || data;
-        } else if (orderNumber) {
-            const res = await authFetch(`${API_URL}/orders/number/${encodeURIComponent(orderNumber)}`);
-            if (!res.ok) throw new Error('Order not found');
-            const data = await res.json();
-            order = data.data || data;
+    let order = null;
+    let lastError = null;
+
+    // Prefer the exact order id, but fall back to the order number for links
+    // created before ids were stable (or when an old id is no longer valid).
+    if (orderId) {
+        try {
+            order = await fetchOrder(`${API_URL}/orders/${encodeURIComponent(orderId)}`);
+            if (!isRenderableOrder(order)) order = null;
+        } catch (err) {
+            lastError = err;
         }
+    }
 
-        if (!order) throw new Error('Order not found');
+    if (!order && orderNumber) {
+        try {
+            order = await fetchOrder(`${API_URL}/orders/number/${encodeURIComponent(orderNumber)}`);
+            if (!isRenderableOrder(order)) order = null;
+        } catch (err) {
+            if (!lastError) lastError = err;
+        }
+    }
 
+    if (!order) {
+        showError((lastError && lastError.message) || 'Order not found.');
+        return;
+    }
+
+    try {
         renderOrder(order);
-
     } catch (err) {
-        showError(err.message || 'Could not load order details.');
+        showError('We loaded your order but could not display it. Please contact support.');
     }
 }
 
 function showError(msg) {
-    $('confLoading').style.display = 'none';
-    $('confErrorMessage').textContent = msg;
-    $('confError').style.display = 'flex';
+    const loading = $('confLoading');
+    const error = $('confError');
+    const message = $('confErrorMessage');
+    if (loading) loading.style.display = 'none';
+    if (message) message.textContent = msg;
+    if (error) error.style.display = 'flex';
+}
+
+function toNumber(value, fallback = 0) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+}
+
+function getOrderReference(order) {
+    if (!order) return '';
+    if (order.orderNumber) return String(order.orderNumber);
+    if (order._id) return String(order._id).slice(-8).toUpperCase();
+    return '';
+}
+
+function isRenderableOrder(order) {
+    if (!order || typeof order !== 'object') return false;
+    return Boolean(order._id || order.orderNumber || order.status || Array.isArray(order.items));
+}
+
+function getPaymentLabel(paymentMethod) {
+    let key = paymentMethod;
+    if (key && typeof key === 'object') key = key.type || key.label || key.value || '';
+    const raw = key == null ? '' : String(key).trim();
+    const labels = {
+        'cash': 'Cash on Delivery',
+        'cash-on-delivery': 'Cash on Delivery',
+        'cash_on_delivery': 'Cash on Delivery',
+        'whatsapp': 'WhatsApp Ordering',
+        'mpesa': 'M-Pesa',
+        'm-pesa': 'M-Pesa',
+        'card': 'Card Payment',
+        'card-payment': 'Card Payment',
+        'bank': 'Bank Transfer',
+        'bank-transfer': 'Bank Transfer',
+        'paypal': 'PayPal',
+        'stripe': 'Stripe'
+    };
+    return labels[raw.toLowerCase()] || raw || 'Cash on Delivery';
 }
 
 function renderOrder(order) {
@@ -90,19 +163,23 @@ function renderOrder(order) {
     $('confContent').style.display = 'block';
 
     // Order ID
-    $('confOrderNumber').textContent = `#${order.orderNumber || order._id.toString().slice(-8).toUpperCase()}`;
+    const orderReference = getOrderReference(order);
+    $('confOrderNumber').textContent = orderReference ? `#${orderReference}` : 'Order details';
 
     // Date
-    const created = order.createdAt ? new Date(order.createdAt) : new Date();
-    $('confOrderDate').textContent = created.toLocaleDateString('en-KE', {
-        year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
-    });
+    const created = order.createdAt ? new Date(order.createdAt) : null;
+    $('confOrderDate').textContent = created && !isNaN(created.getTime())
+        ? created.toLocaleDateString('en-KE', {
+            year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        })
+        : 'Date unavailable';
 
     // Status
-    const status = order.status || 'pending';
-    const statusBadge = $('confStatusDetail')?.querySelector('.conf-status-badge');
+    const status = String(order.status || 'pending').toLowerCase();
+    const statusDetail = $('confStatusDetail');
+    const statusBadge = statusDetail?.querySelector('.conf-status-badge');
     if (statusBadge) {
-        statusBadge.className = `conf-status-badge ${status}`;
+        statusBadge.className = `conf-status-badge ${status.replace(/\s+/g, '-')}`;
         statusBadge.textContent = status.replace(/-/g, ' ');
     }
 
@@ -117,11 +194,10 @@ function renderOrder(order) {
         'cancelled': 'This order has been cancelled.',
         'refunded': 'This order has been refunded.'
     };
-    const detailSpan = $('confStatusDetail').querySelector('span:last-child');
+    const detailSpan = statusDetail ? statusDetail.querySelector('span:last-child') : null;
     if (detailSpan) detailSpan.textContent = statusMsg[status] || '';
 
     // Status timeline bar
-    const steps = ['placed', 'confirmed', 'processing', 'shipped', 'delivered'];
     const statusMap = {
         'pending': 0, 'confirmed': 1, 'processing': 2, 'packed': 2,
         'shipped': 3, 'out-for-delivery': 3, 'delivered': 4,
@@ -139,89 +215,112 @@ function renderOrder(order) {
     });
 
     // Items
-    const items = order.items || [];
-    $('confItems').innerHTML = items.map(item => {
-        const img = item.image ? getImageUrl(item.image, 200) : 'https://placehold.co/60x75/FAF9F6/C8A35A?text=P';
-        const meta = [item.size, item.color].filter(Boolean).join(' / ');
-        return `
-            <div class="conf-item">
-                <img src="${img}" alt="${escHtml(item.name)}" loading="lazy" />
-                <div class="conf-item-info">
-                    <div class="conf-item-name">${escHtml(item.name)}</div>
-                    ${meta ? `<div class="conf-item-meta">${escHtml(meta)}</div>` : ''}
-                    <div class="conf-item-qty">Qty: ${item.quantity || 1}</div>
-                </div>
-                <div class="conf-item-price">Ksh ${((item.price||0)*(item.quantity||1)).toLocaleString()}</div>
-            </div>`;
-    }).join('');
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemsEl = $('confItems');
+    if (itemsEl) {
+        itemsEl.innerHTML = items.map(item => {
+            const product = item.productId && typeof item.productId === 'object' ? item.productId : {};
+            const image = item.image || (Array.isArray(product.images) ? product.images[0] : '') || '';
+            const name = item.name || product.name || 'Product';
+            const qty = toNumber(item.quantity, 1) || 1;
+            const img = image ? getImageUrl(image, 200) : 'https://placehold.co/60x75/FAF9F6/C8A35A?text=P';
+            const meta = [item.size, item.color].filter(Boolean).join(' / ');
+            return `
+                <div class="conf-item">
+                    <img src="${img}" alt="${escHtml(name)}" loading="lazy" />
+                    <div class="conf-item-info">
+                        <div class="conf-item-name">${escHtml(name)}</div>
+                        ${meta ? `<div class="conf-item-meta">${escHtml(meta)}</div>` : ''}
+                        <div class="conf-item-qty">Qty: ${qty}</div>
+                    </div>
+                    <div class="conf-item-price">Ksh ${(toNumber(item.price) * qty).toLocaleString()}</div>
+                </div>`;
+        }).join('');
+    }
 
     // Address
-    const addr = order.shippingAddress || {};
+    const addr = order.shippingAddress && typeof order.shippingAddress === 'object' ? order.shippingAddress : {};
+    const streetLine = [addr.street || addr.address, addr.apartment].filter(Boolean).map(escHtml).join(', ');
+    const cityLine = [addr.city, addr.county].filter(Boolean).map(escHtml).join(', ') + (addr.postalCode ? ' ' + escHtml(addr.postalCode) : '');
     const addrHtml = `
         <strong>${escHtml(addr.fullName || '')}</strong><br />
         ${addr.phone ? escHtml(addr.phone) + '<br />' : ''}
-        ${addr.street ? escHtml(addr.street) + (addr.apartment ? ', ' + escHtml(addr.apartment) : '') + '<br />' : ''}
-        ${addr.city ? escHtml(addr.city) : ''}${addr.county ? ', ' + escHtml(addr.county) : ''}
-        ${addr.postalCode ? ' ' + escHtml(addr.postalCode) : ''}<br />
+        ${streetLine ? streetLine + '<br />' : ''}
+        ${cityLine ? cityLine + '<br />' : ''}
         ${addr.deliveryInstructions ? '<em>Note: ' + escHtml(addr.deliveryInstructions) + '</em>' : ''}
     `;
-    $('confAddress').innerHTML = addrHtml;
+    const addressEl = $('confAddress');
+    if (addressEl) addressEl.innerHTML = addrHtml;
 
     // Delivery
-    const del = order.deliveryMethod || {};
-    $('confDelivery').innerHTML = `
-        <strong>${escHtml(del.label || 'Standard Delivery')}</strong><br />
-        ${del.estimatedDays ? escHtml(del.estimatedDays) + '<br />' : ''}
-        ${del.provider ? escHtml(del.provider) + '<br />' : ''}
-        Fee: ${del.fee > 0 ? 'Ksh ' + del.fee.toLocaleString() : 'Free'}
-    `;
+    const rawDelivery = order.deliveryMethod;
+    const del = rawDelivery && typeof rawDelivery === 'object' ? rawDelivery : {};
+    const deliveryLabel = del.label || (typeof rawDelivery === 'string' ? rawDelivery : '') || 'Standard Delivery';
+    const deliveryFee = toNumber(order.deliveryFee, toNumber(del.fee));
+    const deliveryEl = $('confDelivery');
+    if (deliveryEl) {
+        deliveryEl.innerHTML = `
+            <strong>${escHtml(deliveryLabel)}</strong><br />
+            ${del.estimatedDays ? escHtml(del.estimatedDays) + '<br />' : ''}
+            ${del.provider ? escHtml(del.provider) + '<br />' : ''}
+            Fee: ${deliveryFee > 0 ? 'Ksh ' + deliveryFee.toLocaleString() : 'Free'}
+        `;
+    }
 
     // Payment
-    const paymentLabels = {
-        'cash-on-delivery': 'Cash on Delivery', 'm-pesa': 'M-Pesa',
-        'card-payment': 'Card Payment', 'paypal': 'PayPal', 'stripe': 'Stripe',
-        'bank-transfer': 'Bank Transfer'
-    };
-    $('confPayment').innerHTML = `<strong>${escHtml(paymentLabels[order.paymentMethod] || order.paymentMethod || 'Cash on Delivery')}</strong>`;
+    const paymentEl = $('confPayment');
+    if (paymentEl) {
+        paymentEl.innerHTML = `<strong>${escHtml(getPaymentLabel(order.paymentMethod))}</strong>`;
+    }
 
     // Timeline
-    const timeline = order.timeline || [];
-    if (timeline.length > 0) {
-        $('confTimeline').innerHTML = timeline.map(ev => `
-            <div class="conf-timeline-item">
-                <div class="conf-timeline-status">${escHtml(ev.status || '')}</div>
-                ${ev.note ? `<div class="conf-timeline-note">${escHtml(ev.note)}</div>` : ''}
-                <div class="conf-timeline-date">${ev.timestamp ? new Date(ev.timestamp).toLocaleString() : ''}</div>
-            </div>
-        `).join('');
-    } else {
-        $('confTimeline').innerHTML = '<div style="color:var(--text-secondary);font-size:0.85rem;">No timeline events.</div>';
+    const timeline = Array.isArray(order.timeline) ? order.timeline : [];
+    const timelineEl = $('confTimeline');
+    if (timelineEl) {
+        if (timeline.length > 0) {
+            timelineEl.innerHTML = timeline.map(ev => `
+                <div class="conf-timeline-item">
+                    <div class="conf-timeline-status">${escHtml(ev.status || '')}</div>
+                    ${ev.note ? `<div class="conf-timeline-note">${escHtml(ev.note)}</div>` : ''}
+                    <div class="conf-timeline-date">${ev.timestamp && !isNaN(new Date(ev.timestamp).getTime()) ? new Date(ev.timestamp).toLocaleString() : ''}</div>
+                </div>
+            `).join('');
+        } else {
+            timelineEl.innerHTML = '<div style="color:var(--text-secondary);font-size:0.85rem;">No timeline events.</div>';
+        }
     }
 
     // Sidebar summary
-    const subtotal = order.subtotal || 0;
-    const delivery = order.deliveryFee || 0;
-    const discount = order.couponDiscount || order.discount || 0;
-    const total = order.total || 0;
+    const subtotal = toNumber(order.subtotal);
+    const delivery = toNumber(order.deliveryFee);
+    const discount = toNumber(order.couponDiscount) || toNumber(order.discount);
+    const total = toNumber(order.total);
 
-    $('confSummarySubtotal').textContent = `Ksh ${subtotal.toLocaleString()}`;
-    $('confSummaryDelivery').textContent = delivery > 0 ? `Ksh ${delivery.toLocaleString()}` : 'Free';
+    const summarySubtotal = $('confSummarySubtotal');
+    if (summarySubtotal) summarySubtotal.textContent = `Ksh ${subtotal.toLocaleString()}`;
+    const summaryDelivery = $('confSummaryDelivery');
+    if (summaryDelivery) summaryDelivery.textContent = delivery > 0 ? `Ksh ${delivery.toLocaleString()}` : 'Free';
 
     const discRow = $('confSummaryDiscountRow');
-    if (discount > 0) {
-        discRow.style.display = 'flex';
-        $('confSummaryDiscount').textContent = `- Ksh ${discount.toLocaleString()}`;
-    } else {
-        discRow.style.display = 'none';
+    if (discRow) {
+        if (discount > 0) {
+            discRow.style.display = 'flex';
+            const discountEl = $('confSummaryDiscount');
+            if (discountEl) discountEl.textContent = `- Ksh ${discount.toLocaleString()}`;
+        } else {
+            discRow.style.display = 'none';
+        }
     }
 
-    $('confSummaryTotal').textContent = `Ksh ${total.toLocaleString()}`;
+    const summaryTotal = $('confSummaryTotal');
+    if (summaryTotal) summaryTotal.textContent = `Ksh ${total.toLocaleString()}`;
 
     // Payment status
     const payStatus = $('confPaymentStatus')?.querySelector('.conf-status-badge');
     if (payStatus) {
-        const ps = order.paymentDetails?.paymentStatus || 'pending';
-        payStatus.className = `conf-status-badge ${ps}`;
+        const paymentDetails = order.paymentDetails && typeof order.paymentDetails === 'object' ? order.paymentDetails : {};
+        const ps = String(paymentDetails.paymentStatus || 'pending').toLowerCase();
+        payStatus.className = `conf-status-badge ${ps.replace(/\s+/g, '-')}`;
         payStatus.textContent = ps;
     }
 }
