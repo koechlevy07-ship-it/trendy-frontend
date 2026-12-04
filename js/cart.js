@@ -227,6 +227,7 @@ function renderGuestPrompt() {
 
     $('cartGuestPrompt').style.display = 'block';
     $('cartContent').style.display = 'block';
+    renderMiniCart();
 }
 
 async function renderCart() {
@@ -269,6 +270,7 @@ async function renderCart() {
     bindCartItemEvents();
 
     updateAllBadges();
+    renderMiniCart();
 }
 
 function renderCartItem(item, idx) {
@@ -463,6 +465,7 @@ function renderEmpty() {
     $('cartEmpty').style.display = 'block';
     $('cartItemsContainer').innerHTML = '';
     loadRelatedProducts();
+    renderMiniCart();
 }
 
 function bindCartItemEvents() {
