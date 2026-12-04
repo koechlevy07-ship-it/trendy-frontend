@@ -948,20 +948,39 @@ function renderMiniCart() {
         const price = item.price || 0;
         const image = item.image || (item.productId && item.productId.images && item.productId.images[0]) || '';
         const itemId = item._id || item.id || (item.productId && (item.productId._id || item.productId)) || idx;
+        const maxQty = item.stock !== undefined ? item.stock : ((item.productId && item.productId.stock) || 99);
         total += price * qty;
         const img = image ? getImageUrl(image, 200) : 'https://placehold.co/80x100/FAF9F6/C8A35A?text=P';
-        return `<div class="cart-item" style="grid-template-columns:60px 1fr auto;padding:10px;gap:10px;align-items:start;">
-            <img src="${img}" alt="${escHtml(name)}" style="width:60px;height:75px;object-fit:cover;border-radius:6px;" loading="lazy" />
-            <div class="cart-item-details" style="gap:4px;">
-                <div class="cart-item-name" style="font-size:0.8rem;">${escHtml(name)}</div>
-                <div style="font-size:0.7rem;color:var(--text-secondary);">Qty: ${qty}</div>
-                <button type="button" class="cart-item-action-btn remove" data-mini-remove="1" data-item-id="${escHtml(String(itemId))}" data-idx="${idx}" style="padding:0;min-height:auto;justify-content:flex-start;">
-                    <i class="far fa-trash-alt"></i> Remove
-                </button>
+        const opts = [];
+        if (item.size) opts.push(item.size);
+        if (item.color) opts.push(item.color);
+        const optText = opts.length ? `<div style="font-size:0.75rem;color:var(--text-secondary);">${opts.join(' / ')}</div>` : '';
+        return `<div class="mini-cart-item" data-item-id="${escHtml(String(itemId))}" data-idx="${idx}">
+            <img src="${img}" alt="${escHtml(name)}" loading="lazy" />
+            <div class="item-details">
+                <div class="name">${escHtml(name)}</div>
+                ${optText}
+                <div class="price">Ksh ${price.toLocaleString()}</div>
+                <div class="item-qty">
+                    <button type="button" data-mini-qty="-1" ${qty <= 1 ? 'disabled' : ''} aria-label="Decrease quantity">−</button>
+                    <span>${qty}</span>
+                    <button type="button" data-mini-qty="1" ${qty >= maxQty ? 'disabled' : ''} aria-label="Increase quantity">+</button>
+                </div>
             </div>
-            <div class="cart-item-price" style="font-size:0.85rem;">Ksh ${(price * qty).toLocaleString()}</div>
+            <button type="button" class="remove-item" data-mini-remove="1" data-item-id="${escHtml(String(itemId))}" data-idx="${idx}" aria-label="Remove ${escHtml(name)} from cart">
+                <i class="fas fa-trash-alt"></i><span>Remove</span>
+            </button>
         </div>`;
     }).join('');
+    container.querySelectorAll('[data-mini-qty]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const row = btn.closest('.mini-cart-item');
+            if (!row) return;
+            const current = parseInt(row.querySelector('.item-qty span').textContent, 10) || 1;
+            const delta = parseInt(btn.dataset.miniQty, 10);
+            updateQuantity(row, current + delta);
+        });
+    });
     container.querySelectorAll('[data-mini-remove]').forEach(btn => {
         btn.addEventListener('click', () => {
             const itemId = btn.dataset.itemId;

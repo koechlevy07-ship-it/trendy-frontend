@@ -1387,24 +1387,28 @@ function renderMiniCart() {
 
     let total = 0;
     container.innerHTML = items.map((item, idx) => {
-        const itemTotal = (item.price || 0) * (item.quantity || 1);
-        total += itemTotal;
+        const qty = item.quantity || 1;
+        total += (item.price || 0) * qty;
         const img = item.image ? getImageUrl(item.image, 200) : 'https://placehold.co/80x100/FAF9F6/C8A35A?text=P';
+        const opts = [];
+        if (item.size) opts.push(item.size);
+        if (item.color) opts.push(item.color);
+        const optText = opts.length ? `<div style="font-size:0.75rem;color:var(--text-secondary);">${opts.join(' / ')}</div>` : '';
+        const maxQty = item.stock || 99;
         return `
-            <div class="cart-item" data-index="${idx}">
-                <img src="${img}" alt="${escHtml(item.name)}" />
-                <div class="cart-item-info">
-                    <div class="cart-item-name">${escHtml(item.name)}</div>
-                    ${item.size ? `<div class="cart-item-variant">Size: ${escHtml(item.size)}</div>` : ''}
-                    ${item.color ? `<div class="cart-item-variant">Color: ${escHtml(item.color)}</div>` : ''}
-                    <div class="cart-item-qty">
-                        <button class="cart-qty-btn" onclick="updateCartQty(${idx}, -1)">−</button>
-                        <span>${item.quantity || 1}</span>
-                        <button class="cart-qty-btn" onclick="updateCartQty(${idx}, 1)">+</button>
+            <div class="mini-cart-item">
+                <img src="${img}" alt="${escHtml(item.name)}" loading="lazy" />
+                <div class="item-details">
+                    <div class="name">${escHtml(item.name)}</div>
+                    ${optText}
+                    <div class="price">Ksh ${(item.price || 0).toLocaleString()}</div>
+                    <div class="item-qty">
+                        <button onclick="updateCartQty(${idx}, -1)" aria-label="Decrease quantity">−</button>
+                        <input type="number" value="${qty}" min="1" max="${maxQty}" onchange="setCartQty(${idx}, this.value)" aria-label="Quantity for ${escHtml(item.name)}" style="width:40px;text-align:center;border:1px solid var(--border-light);border-radius:4px;padding:2px;font-size:0.85rem;font-family:inherit;" />
+                        <button onclick="updateCartQty(${idx}, 1)" aria-label="Increase quantity">+</button>
                     </div>
                 </div>
-                <div class="cart-item-total">Ksh ${itemTotal.toLocaleString()}</div>
-                <button class="cart-item-remove" onclick="removeCartItem(${idx})"><i class="fas fa-times"></i></button>
+                <button class="remove-item" onclick="removeCartItem(${idx})" aria-label="Remove ${escHtml(item.name)} from cart"><i class="fas fa-trash-alt"></i><span>Remove</span></button>
             </div>`;
     }).join('');
 
@@ -1429,7 +1433,20 @@ function updateCartQty(index, delta) {
     if (newQty < 1) {
         items.splice(index, 1);
     } else {
-        items[index].quantity = newQty;
+        items[index].quantity = Math.min(newQty, items[index].stock || 99);
+    }
+    saveCart(items);
+    renderMiniCart();
+}
+
+function setCartQty(index, value) {
+    const items = getCart();
+    if (!items[index]) return;
+    const qty = parseInt(value, 10);
+    if (!qty || qty < 1) {
+        items.splice(index, 1);
+    } else {
+        items[index].quantity = Math.min(qty, items[index].stock || 99);
     }
     saveCart(items);
     renderMiniCart();
