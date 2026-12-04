@@ -142,6 +142,7 @@ let appliedCoupon = null;
 async function loadCart() {
     showLoading();
     if (!isLoggedIn()) {
+        cartData = null;
         renderGuestPrompt();
         return;
     }
@@ -614,7 +615,7 @@ async function removeItem(itemId) {
         if (json.data) cartData = json.data;
         showToast('Item removed', 'info');
         updateAllBadges();
-        loadCart();
+        await loadCart();
     } catch (err) {
         showToast(err.message, 'error');
     }
@@ -923,7 +924,7 @@ $('miniCartOverlay')?.addEventListener('click', function(e) { if (e.target === t
 $('continueShoppingBtn')?.addEventListener('click', closeCartModal);
 
 function renderMiniCart() {
-    const items = getLocalCart();
+    const items = (isLoggedIn() && cartData && Array.isArray(cartData.items)) ? cartData.items : getLocalCart();
     const container = $('cartItemsContainerMini');
     const totalContainer = $('cartTotalContainer');
     const emptyMsg = $('emptyCartMsg');
@@ -939,19 +940,58 @@ function renderMiniCart() {
     totalContainer.style.display = 'block';
     let total = 0;
     container.innerHTML = items.map((item, idx) => {
-        total += (item.price || 0) * (item.quantity || 1);
-        const img = item.image ? getImageUrl(item.image, 200) : 'https://placehold.co/80x100/FAF9F6/C8A35A?text=P';
-        return `<div class="cart-item" style="grid-template-columns:60px 1fr auto;padding:10px;gap:10px;">
-            <img src="${img}" alt="${escHtml(item.name)}" style="width:60px;height:75px;object-fit:cover;border-radius:6px;" loading="lazy" />
-            <div class="cart-item-details" style="gap:2px;">
-                <div class="cart-item-name" style="font-size:0.8rem;">${escHtml(item.name)}</div>
-                <div style="font-size:0.7rem;color:var(--text-secondary);">Qty: ${item.quantity || 1}</div>
+        const name = item.name || item.productId?.name || 'Product';
+        const qty = item.quantity || 1;
+        const price = item.price || 0;
+        const image = item.image || (item.productId && item.productId.images && item.productId.images[0]) || '';
+        const itemId = item._id || item.id || (item.productId && (item.productId._id || item.productId)) || idx;
+        total += price * qty;
+        const img = image ? getImageUrl(image, 200) : 'https://placehold.co/80x100/FAF9F6/C8A35A?text=P';
+        return `<div class="cart-item" style="grid-template-columns:60px 1fr auto;padding:10px;gap:10px;align-items:start;">
+            <img src="${img}" alt="${escHtml(name)}" style="width:60px;height:75px;object-fit:cover;border-radius:6px;" loading="lazy" />
+            <div class="cart-item-details" style="gap:4px;">
+                <div class="cart-item-name" style="font-size:0.8rem;">${escHtml(name)}</div>
+                <div style="font-size:0.7rem;color:var(--text-secondary);">Qty: ${qty}</div>
+                <button type="button" class="cart-item-action-btn remove" data-mini-remove="1" data-item-id="${escHtml(String(itemId))}" data-idx="${idx}" style="padding:0;min-height:auto;justify-content:flex-start;">
+                    <i class="far fa-trash-alt"></i> Remove
+                </button>
             </div>
-            <div class="cart-item-price" style="font-size:0.85rem;">Ksh ${((item.price||0)*(item.quantity||1)).toLocaleString()}</div>
+            <div class="cart-item-price" style="font-size:0.85rem;">Ksh ${(price * qty).toLocaleString()}</div>
         </div>`;
     }).join('');
+    container.querySelectorAll('[data-mini-remove]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const itemId = btn.dataset.itemId;
+            const idx = parseInt(btn.dataset.idx, 10);
+            removeItemFromMiniCart(itemId, Number.isNaN(idx) ? -1 : idx);
+        });
+    });
     const delivery = total >= 15000 ? 0 : 500;
     $('cartTotalPrice').textContent = `Ksh ${(total + delivery).toLocaleString()}`;
+}
+
+async function removeItemFromMiniCart(itemId, idx) {
+    if (isLoggedIn() && cartData && Array.isArray(cartData.items) && cartData.items.length) {
+        const item = cartData.items.find(i => String(i._id || '') === String(itemId));
+        if (item && item._id) {
+            await removeItem(item._id);
+            renderMiniCart();
+            return;
+        }
+    }
+    const items = getLocalCart();
+    if (idx >= 0 && idx < items.length) {
+        items.splice(idx, 1);
+        setLocalCart(items);
+    } else {
+        const i = items.findIndex(it => String(it.id || it._id || '') === String(itemId));
+        if (i >= 0) {
+            items.splice(i, 1);
+            setLocalCart(items);
+        }
+    }
+    await loadCart();
+    renderMiniCart();
 }
 
 // Checkout

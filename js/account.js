@@ -302,9 +302,9 @@ function renderOrders() {
                 <span><strong>Ksh ${(o.total || 0).toLocaleString()}</strong></span>
             </div>
             <div class="acc-order-actions">
-                <button onclick="viewOrder('${o._id}')"><i class="fas fa-eye"></i> View</button>
-                <button onclick="window.location.href='/order-confirmation.html?id=${o._id}'"><i class="fas fa-receipt"></i> Details</button>
-                ${['pending', 'confirmed'].includes(o.status || '') ? `<button class="danger" onclick="cancelOrder('${o._id}')"><i class="fas fa-times"></i> Cancel</button>` : ''}
+                <button onclick="viewOrder('${escHtml(String(o._id || ''))}', '${escHtml(String(o.orderNumber || ''))}')"><i class="fas fa-eye"></i> View</button>
+                <button onclick="window.location.href='/order-confirmation.html?id=${encodeURIComponent(o._id || '')}&number=${encodeURIComponent(o.orderNumber || '')}'"><i class="fas fa-receipt"></i> Details</button>
+                ${o._id && ['pending', 'confirmed'].includes(o.status || '') ? `<button class="danger" onclick="cancelOrder('${escHtml(String(o._id))}')"><i class="fas fa-times"></i> Cancel</button>` : ''}
             </div>
         </div>
     `).join('');
@@ -329,7 +329,12 @@ function renderRecentOrders() {
     `).join('');
 }
 
-window.viewOrder = function(id) { window.location.href = `/order-confirmation.html?id=${id}`; };
+window.viewOrder = function(id, number) {
+    const params = new URLSearchParams();
+    if (id) params.set('id', id);
+    if (number) params.set('number', number);
+    window.location.href = `/order-confirmation.html?${params.toString()}`;
+};
 window.cancelOrder = async function(id) {
     if (!confirm('Cancel this order?')) return;
     try {
