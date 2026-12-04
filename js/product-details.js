@@ -1614,10 +1614,12 @@ document.getElementById('checkoutForm').addEventListener('submit', async functio
     try {
         // Validate stock
         for (const item of items) {
-            const res = await fetch(`${API_URL}/products/${item.id}`);
+            const res = await fetch(`${API_URL}/products/${item.id}?_=${Date.now()}`);
             const raw = await res.json();
             const p = raw.data || raw;
-            if (!isProductAvailable(p) || getEffectiveStock(p) < (item.quantity || 1)) {
+            const variantStock = getVariantStock(p, item.size, item.color);
+            const availableStock = variantStock !== null ? variantStock : getEffectiveStock(p);
+            if (availableStock < (item.quantity || 1)) {
                 showToast(`Insufficient stock for ${p.name}`, 'error');
                 btn.disabled = false;
                 btn.textContent = 'Place Order';

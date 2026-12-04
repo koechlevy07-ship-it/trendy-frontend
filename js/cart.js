@@ -24,6 +24,51 @@ function isProductAvailable(product) {
     return false;
 }
 
+// ---- Variant stock helpers ----
+// When a product has size/color variants, the selected variant's stock is the
+// real availability. Products without variants fall back to product-level stock.
+function getVariantList(product) {
+    return (product && Array.isArray(product.variants)) ? product.variants : [];
+}
+
+function getVariantStockValue(variant) {
+    if (!variant) return null;
+    const raw = variant.stock !== undefined ? variant.stock
+        : (variant.stockQuantity !== undefined ? variant.stockQuantity : variant.quantity);
+    const n = Number(raw);
+    return Number.isFinite(n) ? Math.max(0, n) : null;
+}
+
+function findVariant(product, size, color) {
+    const list = getVariantList(product);
+    if (!list.length) return null;
+    const norm = v => String(v || '').trim().toLowerCase();
+    const wantSize = norm(size);
+    const wantColor = norm(color);
+
+    if (!wantSize && !wantColor) {
+        const active = list.filter(v => v.isActive !== false);
+        return active.length === 1 ? active[0] : null;
+    }
+
+    const exact = list.find(v => v.isActive !== false && norm(v.size) === wantSize && norm(v.color) === wantColor);
+    if (exact) return exact;
+
+    return list.find(v => {
+        if (v.isActive === false) return false;
+        const vSize = norm(v.size);
+        const vColor = norm(v.color);
+        return (!vSize || vSize === wantSize) && (!vColor || vColor === wantColor);
+    }) || null;
+}
+
+function getVariantStock(product, size, color) {
+    const variant = findVariant(product, size, color);
+    if (variant) return getVariantStockValue(variant);
+    if (getVariantList(product).length && (size || color)) return 0;
+    return null;
+}
+
 // ---- Auth ----
 function getToken() { return localStorage.getItem('token'); }
 function getUser() { const u = localStorage.getItem('user'); return u ? JSON.parse(u) : null; }
@@ -1156,10 +1201,14 @@ $('checkoutForm')?.addEventListener('submit', async function(e) {
     try {
         for (const item of items) {
             if (!item.id) continue;
-            const res = await fetch(`${API_URL}/products/${item.id}`);
+            // Cache-bust so a service-worker cached product response cannot
+            // make checkout believe a restocked item is still out of stock.
+            const res = await fetch(`${API_URL}/products/${item.id}?_=${Date.now()}`);
             const raw = await res.json();
             const p = raw.data || raw;
-            if (!isProductAvailable(p) || getEffectiveStock(p) < (item.quantity || 1)) {
+            const variantStock = getVariantStock(p, item.size, item.color);
+            const availableStock = variantStock !== null ? variantStock : getEffectiveStock(p);
+            if (availableStock < (item.quantity || 1)) {
                 showToast(`Insufficient stock for ${p.name}`, 'error');
                 btn.disabled = false; btn.textContent = 'Place Order'; return;
             }

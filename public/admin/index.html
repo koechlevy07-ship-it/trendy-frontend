@@ -5632,7 +5632,12 @@ bank: gc('payStoreBank')
                 const color=document.getElementById('tcColor').value.trim();
                 const sizes=document.getElementById('tcSize').value.split(',').map(s=>s.trim()).filter(Boolean);
                 const desc=document.getElementById('productDescription').value.trim()||'Premium trench coat';
-                data={name:desc,slug:desc.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''),description:desc,price:parseFloat(document.getElementById('productPrice').value),originalPrice:parseFloat(document.getElementById('tcOriginalPrice').value)||null,category:cat,gender:document.getElementById('productGender').value,sizes:sizes,colors:color?[color]:[],stock:0,ukSize:sizes[0]||'',limitedPieces:parseInt(document.getElementById('tcLimitedPieces').value)||0,preOrder:document.getElementById('tcPreOrder').checked,soldOut:document.getElementById('tcSoldOut').checked,limitedAvailable:document.getElementById('tcLimitedAvailable').checked,variants:getVariants(),images};
+                const variants=getVariants();
+                // Variants are the source of truth for trench products. Keep the
+                // product-level stock equal to their total so the storefront and
+                // order API see the correct availability.
+                const variantStock=variants.reduce((sum,v)=>sum+Math.max(0,Number(v.stock)||0),0);
+                data={name:desc,slug:desc.toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,''),description:desc,price:parseFloat(document.getElementById('productPrice').value),originalPrice:parseFloat(document.getElementById('tcOriginalPrice').value)||null,category:cat,gender:document.getElementById('productGender').value,sizes:sizes,colors:color?[color]:[],stock:variantStock,ukSize:sizes[0]||'',limitedPieces:parseInt(document.getElementById('tcLimitedPieces').value)||0,preOrder:document.getElementById('tcPreOrder').checked,soldOut:document.getElementById('tcSoldOut').checked,limitedAvailable:document.getElementById('tcLimitedAvailable').checked,variants,images};
             } else {
                 data={
                     name:document.getElementById('productName').value.trim(),

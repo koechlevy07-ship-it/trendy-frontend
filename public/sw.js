@@ -83,7 +83,10 @@ self.addEventListener('fetch', (event) => {
     if (request.method !== 'GET') return;
 
     if (url.pathname.startsWith('/api/')) {
-        if (isApiStatic(url.pathname)) {
+        if (isApiProductDetail(url.pathname)) {
+            // Stock changes often; never serve a product detail from cache.
+            event.respondWith(networkFirst(request));
+        } else if (isApiStatic(url.pathname)) {
             event.respondWith(staleWhileRevalidate(request, API_STATIC_CACHE, API_STATIC_EXPIRY_MS));
         } else if (isApiSemi(url.pathname)) {
             event.respondWith(staleWhileRevalidate(request, API_SEMI_CACHE, API_SEMI_EXPIRY_MS));
@@ -127,6 +130,12 @@ function isApiStatic(pathname) {
 
 function isApiSemi(pathname) {
     return API_SEMI_PATHS.some(p => pathname.startsWith(p));
+}
+
+function isApiProductDetail(pathname) {
+    // Product detail is a single path segment: /api/products/<id>. Lists and
+    // nested routes (flash-sale, related) keep their existing caching rules.
+    return /^\/api\/products\/[^/]+$/.test(pathname) && pathname !== '/api/products/flash-sale';
 }
 
 async function cacheFirst(request, cacheName) {
