@@ -741,7 +741,7 @@
 
 /* Mobile */
 @media (max-width: 768px) {
-    .cart-page { padding-top: 60px; }
+    .cart-page { padding-top: calc(72px + env(safe-area-inset-top, 0px)); }
     .cart-item-inner {
         grid-template-columns: 1fr;
         gap: 12px;

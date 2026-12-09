@@ -473,7 +473,7 @@
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
     .confirmation-page {
-        padding: 24px 16px 40px;
+        padding: calc(72px + env(safe-area-inset-top, 0px)) 16px 80px;
     }
 
     .conf-grid {
