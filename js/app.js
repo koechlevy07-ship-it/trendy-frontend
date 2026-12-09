@@ -969,13 +969,6 @@
                 const raw = await res.json();
                 const product = raw.data || raw;
                 if (getEffectiveStock(product) < 1) { showToast('Out of stock', 'error'); return; }
-                const hasOptions = (Array.isArray(product.variants) && product.variants.length > 0)
-                    || (Array.isArray(product.sizes) && product.sizes.length > 0)
-                    || (Array.isArray(product.colors) && product.colors.length > 0);
-                if (hasOptions) {
-                    window.location.href = '/product-details?id=' + encodeURIComponent(productId);
-                    return;
-                }
                 addToCart(product);
                 await removeFromWishlistAPI(productId);
                 loadWishlistDashboard();
@@ -2182,9 +2175,6 @@
             const isNew = p.isNewArrival;
             const isLimited = p.limitedAvailable && p.limitedPieces > 0 && p.limitedPieces <= 10;
             const isFlash = p.flashSale && p.flashSaleEnd && new Date(p.flashSaleEnd) > new Date();
-            const hasOptions = (Array.isArray(p.variants) && p.variants.length > 0)
-                || (Array.isArray(p.sizes) && p.sizes.length > 0)
-                || (Array.isArray(p.colors) && p.colors.length > 0);
             return `
                 <article class="product-card" data-id="${p._id}" tabindex="0" role="article" aria-label="${p.name}">
                     <div class="product-image-wrap">
@@ -2205,7 +2195,7 @@
                             <span class="current">Ksh ${displayPrice.toLocaleString()}</span>
                             ${discount ? `<span class="original">Ksh ${p.originalPrice.toLocaleString()}</span>` : ''}
                         </div>
-                        <button class="add-btn" data-id="${p._id}" ${!inStock ? 'disabled' : ''} onclick="event.stopPropagation()"><i class="fas ${inStock && hasOptions ? 'fa-sliders-h' : 'fa-shopping-bag'}"></i> ${!inStock ? 'Out of Stock' : (hasOptions ? 'Select Options' : 'Add to Cart')}</button>
+                        <button class="add-btn" data-id="${p._id}" ${!inStock ? 'disabled' : ''} onclick="event.stopPropagation()"><i class="fas fa-shopping-bag"></i> ${inStock ? 'Add to Cart' : 'Out of Stock'}</button>
                     </div>
                 </article>`;
         }
@@ -2225,23 +2215,10 @@
                     e.stopPropagation();
                     if (btn.disabled) return;
                     const cached = currentProducts.find(p => p._id === btn.dataset.id);
-                    const product = cached || await (async () => {
-                        try { const res = await fetch(`${API_URL}/products/${btn.dataset.id}`); const raw = await res.json(); return raw.data || raw; } catch (err) { return null; }
-                    })();
-                    if (!product) { showToast('Error adding to cart', 'error'); return; }
-
-                    // Products with selectable options or size/color variants must be
-                    // configured before adding so cart/order carry the exact variant.
-                    const hasVariants = Array.isArray(product.variants) && product.variants.length > 0;
-                    const hasOptions = hasVariants
-                        || (Array.isArray(product.sizes) && product.sizes.length > 0)
-                        || (Array.isArray(product.colors) && product.colors.length > 0);
-                    if (hasOptions) {
-                        openQuickView(product._id || btn.dataset.id);
-                        return;
+                    if (cached) { addToCart(cached); }
+                    else {
+                        try { const res = await fetch(`${API_URL}/products/${btn.dataset.id}`); const raw = await res.json(); addToCart(raw.data || raw); } catch (err) { showToast('Error adding to cart', 'error'); }
                     }
-
-                    addToCart(product);
                 });
             });
             container.querySelectorAll('.wishlist-btn').forEach(btn => {
