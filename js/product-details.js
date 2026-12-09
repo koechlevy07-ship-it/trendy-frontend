@@ -1629,10 +1629,10 @@ document.getElementById('checkoutForm').addEventListener('submit', async functio
 
         const orderData = {
             items: items.map(item => ({
-                productId: item.productId?._id || item.productId || item.id,
-                name: item.name,
-                quantity: item.quantity || 1,
-                price: item.price || 0,
+                productId: String(item.productId?._id || item.productId || item.id || ''),
+                name: String(item.name || ''),
+                quantity: Math.max(1, parseInt(item.quantity, 10) || 1),
+                price: Number(item.price) || 0,
                 size: item.size || undefined,
                 color: item.color || undefined
             })),
@@ -1653,7 +1653,10 @@ document.getElementById('checkoutForm').addEventListener('submit', async functio
             body: JSON.stringify(orderData)
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Order failed');
+        if (!res.ok) {
+            const detail = Array.isArray(data.errors) && data.errors.length ? ': ' + data.errors[0] : '';
+            throw new Error((data.message || 'Order failed') + detail);
+        }
 
         const orderObj = data.data || data.order || data;
         const orderNumber = orderObj.orderNumber || String(orderObj._id || '').slice(-8).toUpperCase();

@@ -1215,7 +1215,7 @@ $('checkoutForm')?.addEventListener('submit', async function(e) {
         }
 
         const orderData = {
-            items: items.map(i => ({ productId: i.productId?._id || i.productId || i.id, name: i.name, quantity: i.quantity || 1, price: i.price || 0, size: i.size || undefined, color: i.color || undefined })),
+            items: items.map(i => ({ productId: String(i.productId?._id || i.productId || i.id || ''), name: String(i.name || ''), quantity: Math.max(1, parseInt(i.quantity, 10) || 1), price: Number(i.price) || 0, size: i.size || undefined, color: i.color || undefined })),
             shippingAddress: {
                 fullName: $('checkoutName').value.trim(),
                 phone: $('checkoutPhone').value.trim(),
@@ -1235,7 +1235,10 @@ $('checkoutForm')?.addEventListener('submit', async function(e) {
             body: JSON.stringify(orderData)
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'Order failed');
+        if (!res.ok) {
+            const detail = Array.isArray(data.errors) && data.errors.length ? ': ' + data.errors[0] : '';
+            throw new Error((data.message || 'Order failed') + detail);
+        }
 
         setLocalCart([]);
         appliedCoupon = null;
