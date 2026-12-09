@@ -929,7 +929,7 @@
             } else {
                 html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">';
                 filtered.forEach(p => {
-                    const img = (p.images && p.images[0]) ? getImageUrl(p.images[0]) : (p.thumbnail ? getImageUrl(p.thumbnail) : '');
+                    const img = (p.images && p.images[0]) ? getImageUrl(p.images[0], 400) : (p.thumbnail ? getImageUrl(p.thumbnail, 400) : '');
                     const discount = p.originalPrice && p.originalPrice > p.price ? Math.round(((p.originalPrice - p.price) / p.originalPrice) * 100) : 0;
                     const outOfStock = getEffectiveStock(p) < 1;
                     const rating = p.rating || 0;
@@ -1326,7 +1326,7 @@
                 total = 0;
             cartItems.forEach((item, idx) => {
                 total += item.price * item.quantity;
-                const imgSrc = getImageUrl(item.image);
+                const imgSrc = getImageUrl(item.image, 120);
                 const opts = [];
                 if (item.size) opts.push(item.size);
                 if (item.color) opts.push(item.color);
@@ -2428,14 +2428,14 @@
                     galleryHtml = `
                         <div class="qv-gallery">
                             <div class="qv-main-image">
-                                <img id="qvMainImg" src="${p.images[0] ? getImageUrl(p.images[0]) : 'https://placehold.co/600x800/FAF9F6/C8A35A?text=Product'}" alt="${p.name}" />
+                                <img id="qvMainImg" src="${p.images[0] ? getImageUrl(p.images[0], 800) : 'https://placehold.co/600x800/FAF9F6/C8A35A?text=Product'}" alt="${p.name}" decoding="async" fetchpriority="high" />
                             </div>
                             <div class="qv-thumbnails">
-                                ${p.images.map((img, i) => `<img src="${getImageUrl(img)}" alt="${p.name} ${i + 1}" class="${i === 0 ? 'active' : ''}" data-index="${i}" />`).join('')}
+                                ${p.images.map((img, i) => `<img src="${getImageUrl(img, 120)}" alt="${p.name} ${i + 1}" class="${i === 0 ? 'active' : ''}" data-index="${i}" loading="lazy" decoding="async" />`).join('')}
                             </div>
                         </div>`;
                 } else {
-                    galleryHtml = `<div class="qv-gallery"><div class="qv-main-image"><img id="qvMainImg" src="${p.images?.[0] ? getImageUrl(p.images[0]) : 'https://placehold.co/600x800/FAF9F6/C8A35A?text=Product'}" alt="${p.name}" /></div></div>`;
+                    galleryHtml = `<div class="qv-gallery"><div class="qv-main-image"><img id="qvMainImg" src="${p.images?.[0] ? getImageUrl(p.images[0], 800) : 'https://placehold.co/600x800/FAF9F6/C8A35A?text=Product'}" alt="${p.name}" decoding="async" fetchpriority="high" /></div></div>`;
                 }
 
                 const badges = [];
@@ -3107,7 +3107,7 @@
                     return;
                 }
                 resultsContainer.innerHTML = products.slice(0, 8).map(p => {
-                    const img = p.images?.[0] ? getImageUrl(p.images[0]) : 'https://placehold.co/48x48/FAF9F6/C8A35A?text=?';
+                    const img = p.images?.[0] ? getImageUrl(p.images[0], 100) : 'https://placehold.co/48x48/FAF9F6/C8A35A?text=?';
                     const cat = p.category ? p.category.replace('-', ' ') : '';
                     const gender = p.gender ? ' · ' + p.gender : '';
                     return `
@@ -3418,7 +3418,7 @@
             const container = document.getElementById('checkoutItems');
             if (!container) return;
             container.innerHTML = cartItems.map(item => {
-                const img = item.image ? getImageUrl(item.image) : 'https://placehold.co/40x40/FAF9F6/C8A35A?text=?';
+                const img = item.image ? getImageUrl(item.image, 100) : 'https://placehold.co/40x40/FAF9F6/C8A35A?text=?';
                 const opts = [];
                 if (item.size) opts.push(item.size);
                 if (item.color) opts.push(item.color);
@@ -3608,7 +3608,7 @@
                 const products = data.data || data;
                 if (!products || !products.length) { document.getElementById('qvRecommended').style.display = 'none'; return; }
                 el.innerHTML = products.map(p => {
-                    const img = p.images?.[0] ? getImageUrl(p.images[0]) : 'https://placehold.co/100x100/FAF9F6/C8A35A?text=Product';
+                    const img = p.images?.[0] ? getImageUrl(p.images[0], 220) : 'https://placehold.co/100x100/FAF9F6/C8A35A?text=Product';
                     return `<div style="min-width:120px;max-width:120px;cursor:pointer;border:1px solid var(--border-light);border-radius:6px;overflow:hidden;" onclick="closeQuickView();openQuickView('${p._id}');">
                         <img src="${img}" alt="${escHtml(p.name)}" style="width:100%;height:120px;object-fit:cover;" loading="lazy" />
                         <div style="padding:6px 8px;font-size:0.7rem;"><div style="font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(p.name)}</div><div style="color:var(--color-gold);font-weight:600;">Ksh ${p.price.toLocaleString()}</div></div>

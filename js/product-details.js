@@ -550,6 +550,9 @@ function renderGallery(p) {
 
     // Main image
     mainImg.src = getImageUrl(images[0], 800);
+    mainImg.fetchPriority = 'high';
+    mainImg.decoding = 'async';
+    mainImg.loading = 'eager';
 
     // Thumbnails
     thumbnails.innerHTML = images.map((img, i) =>
