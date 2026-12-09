@@ -1570,3 +1570,8 @@ if (mpesaPayBtn) mpesaPayBtn.addEventListener('click', async function() {
         mpesaPayBtn.textContent = 'Try Again';
     }
 });
+
+
+
+// Hide floating WhatsApp on this page to avoid covering CTAs
+ document.addEventListener('DOMContentLoaded', function(){ var wa=document.querySelector('.floating-whatsapp'); if(wa){ wa.style.display='none'; } });

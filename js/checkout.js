@@ -1333,3 +1333,7 @@ function initVirtualKeyboardHandler() {
     });
     window.visualViewport.addEventListener('focusout', function() { fixedEls.forEach(function(el) { el.style.transform = ''; }); });
 }
+
+
+// Hide floating WhatsApp on this page to avoid covering CTAs
+ document.addEventListener('DOMContentLoaded', function(){ var wa=document.querySelector('.floating-whatsapp'); if(wa){ wa.style.display='none'; } });
