@@ -2195,7 +2195,7 @@
                             <span class="current">Ksh ${displayPrice.toLocaleString()}</span>
                             ${discount ? `<span class="original">Ksh ${p.originalPrice.toLocaleString()}</span>` : ''}
                         </div>
-                        <button class="add-btn" data-id="${p._id}" ${!inStock ? 'disabled' : ''} onclick="event.stopPropagation()"><i class="fas fa-shopping-bag"></i> ${inStock ? 'Add to Cart' : 'Out of Stock'}</button>
+                        <button class="add-btn view-product-btn" data-id="${p._id}" onclick="event.stopPropagation()"><i class="fas fa-arrow-right"></i> View Product</button>
                     </div>
                 </article>`;
         }
@@ -2211,14 +2211,9 @@
                 });
             });
             container.querySelectorAll('.add-btn').forEach(btn => {
-                btn.addEventListener('click', async e => {
+                btn.addEventListener('click', e => {
                     e.stopPropagation();
-                    if (btn.disabled) return;
-                    const cached = currentProducts.find(p => p._id === btn.dataset.id);
-                    if (cached) { addToCart(cached); }
-                    else {
-                        try { const res = await fetch(`${API_URL}/products/${btn.dataset.id}`); const raw = await res.json(); addToCart(raw.data || raw); } catch (err) { showToast('Error adding to cart', 'error'); }
-                    }
+                    window.location.href = '/product-details?id=' + encodeURIComponent(btn.dataset.id);
                 });
             });
             container.querySelectorAll('.wishlist-btn').forEach(btn => {
