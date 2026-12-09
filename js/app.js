@@ -2568,6 +2568,7 @@
                         const size = document.querySelector('.size-chip.selected')?.dataset.size;
                         const color = document.querySelector('.color-chip.selected')?.dataset.color;
                         if (p.sizes && p.sizes.length && !size) { showToast('Please select a size', 'error'); return; }
+                        if (p.colors && p.colors.length && !color) { showToast('Please select a color', 'error'); return; }
                         const item = { ...p, quantity: qty, size, color };
                         addToCart(item);
                         closeQuickView();
@@ -2581,6 +2582,7 @@
                         const size = document.querySelector('.size-chip.selected')?.dataset.size;
                         const color = document.querySelector('.color-chip.selected')?.dataset.color;
                         if (p.sizes && p.sizes.length && !size) { showToast('Please select a size', 'error'); return; }
+                        if (p.colors && p.colors.length && !color) { showToast('Please select a color', 'error'); return; }
                         const item = { ...p, quantity: qty, size, color };
                         addToCart(item);
                         closeQuickView();

@@ -290,7 +290,25 @@ function renderOrders() {
     const container = $('aoList');
     if (!container) return;
     if (!orders.length) { container.innerHTML = '<p class="acc-text-muted">No orders yet. Start shopping!</p>'; return; }
-    container.innerHTML = orders.map(o => `
+    container.innerHTML = orders.map(o => {
+        const items = o.items || [];
+        const itemsHtml = items.length ? `
+            <div class="acc-order-items" style="margin-top:10px;border-top:1px solid var(--border-light);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+                ${items.map(item => {
+                    const meta = [item.size ? `Size: ${escHtml(item.size)}` : '', item.color ? `Color: ${escHtml(item.color)}` : ''].filter(Boolean).join(' | ');
+                    const img = item.image ? getImageUrl(item.image, 100) : '';
+                    return `
+                    <div style="display:flex;gap:10px;align-items:flex-start;font-size:0.8rem;">
+                        ${img ? `<img src="${img}" alt="${escHtml(item.name || 'Product')}" style="width:44px;height:52px;object-fit:cover;border-radius:6px;background:#f5f5f5;flex-shrink:0;" loading="lazy">` : ''}
+                        <div style="min-width:0;flex:1;">
+                            <div style="font-weight:600;color:var(--text-primary);line-height:1.3;">${escHtml(item.name || 'Product')}</div>
+                            <div style="color:var(--text-secondary);margin-top:2px;">${meta || '<span style="color:var(--text-muted);">Variant: not specified</span>'}</div>
+                            <div style="color:var(--text-secondary);margin-top:2px;">Qty: ${Number(item.quantity) || 1} · Ksh ${((Number(item.price) || 0) * (Number(item.quantity) || 1)).toLocaleString()}</div>
+                        </div>
+                    </div>`;
+                }).join('')}
+            </div>` : '';
+        return `
         <div class="acc-order-card">
             <div class="acc-order-header">
                 <span class="acc-order-number">#${o.orderNumber || o._id?.slice(-8) || 'N/A'}</span>
@@ -298,16 +316,17 @@ function renderOrders() {
             </div>
             <div class="acc-order-meta">
                 <span><i class="far fa-calendar"></i> ${o.createdAt ? new Date(o.createdAt).toLocaleDateString() : 'N/A'}</span>
-                <span><i class="fas fa-shopping-bag"></i> ${(o.items || []).length} item${(o.items||[]).length !== 1 ? 's' : ''}</span>
+                <span><i class="fas fa-shopping-bag"></i> ${items.length} item${items.length !== 1 ? 's' : ''}</span>
                 <span><strong>Ksh ${(o.total || 0).toLocaleString()}</strong></span>
             </div>
+            ${itemsHtml}
             <div class="acc-order-actions">
                 <button onclick="viewOrder('${escHtml(String(o._id || ''))}', '${escHtml(String(o.orderNumber || ''))}')"><i class="fas fa-eye"></i> View</button>
                 <button onclick="window.location.href='/order-confirmation.html?id=${encodeURIComponent(o._id || '')}&number=${encodeURIComponent(o.orderNumber || '')}'"><i class="fas fa-receipt"></i> Details</button>
                 ${o._id && ['pending', 'confirmed'].includes(o.status || '') ? `<button class="danger" onclick="cancelOrder('${escHtml(String(o._id))}')"><i class="fas fa-times"></i> Cancel</button>` : ''}
             </div>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
 }
 
 function renderRecentOrders() {
@@ -787,7 +806,7 @@ function renderCart() {
             <img src="${img}" alt="${escHtml(p.name)}" style="width:80px;height:100px;object-fit:cover;border-radius:8px;" loading="lazy" width="80" height="100" />
             <div style="flex:1;">
                 <div style="font-weight:600;font-size:0.9rem;">${escHtml(p.name)}</div>
-                <div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;">Color: ${escHtml(item.color || 'N/A')} | Size: ${escHtml(item.size || 'N/A')}</div>
+                ${ (item.size || item.color) ? `<div style="font-size:0.8rem;color:var(--text-secondary);margin-top:4px;">${item.size ? `Size: ${escHtml(item.size)}` : ''}${item.size && item.color ? ' | ' : ''}${item.color ? `Color: ${escHtml(item.color)}` : ''}</div>` : `<div style="font-size:0.8rem;color:#b45309;margin-top:4px;">Size/Color: not selected</div>` }
                 <div style="margin-top:8px;display:flex;align-items:center;gap:12px;">
                     <span style="font-weight:700;color:var(--color-gold);">Ksh ${price.toLocaleString()}</span>
                     ${discount ? `<span style="font-size:0.75rem;background:var(--error);color:#fff;padding:2px 6px;border-radius:4px;">${discount}% OFF</span>` : ''}

@@ -697,14 +697,13 @@ function renderColors(p) {
 
     section.style.display = 'flex';
     const swatches = p.colorSwatches || [];
-    chips.innerHTML = p.colors.map((color, i) => {
-        const swatch = swatches[i];
-        const bg = swatch && swatch.hex ? swatch.hex : (swatch && swatch.name ? '#' + swatch.name : '#ccc');
-        const hexColor = swatch && swatch.hex ? swatch.hex : color;
-        return `<button class="pd-color-chip ${i === 0 ? 'active' : ''}" data-color="${escHtml(color)}" style="background:${hexColor};" title="${escHtml(color)}" aria-label="Color: ${escHtml(color)}" ${i === 0 ? 'aria-pressed="true"' : 'aria-pressed="false"'}></button>`;
+    chips.innerHTML = p.colors.map((color) => {
+        const swatch = swatches.find(s => (s && (s.name === color || s.label === color))) || swatches[p.colors.indexOf(color)];
+        const hexColor = (swatch && swatch.hex) ? swatch.hex : color;
+        return `<button class="pd-color-chip" data-color="${escHtml(color)}" style="background:${escHtml(hexColor)};" title="${escHtml(color)}" aria-label="Color: ${escHtml(color)}" aria-pressed="false"></button>`;
     }).join('');
 
-    nameEl.textContent = p.colors[0] || '—';
+    nameEl.textContent = 'Select a color';
     chips.querySelectorAll('.pd-color-chip').forEach(chip => {
         chip.addEventListener('click', () => {
             chips.querySelectorAll('.pd-color-chip').forEach(c => { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); });
@@ -728,11 +727,11 @@ function renderSizes(p) {
     }
 
     section.style.display = 'flex';
-    chips.innerHTML = p.sizes.map((size, i) =>
-        `<button class="pd-size-chip ${i === 0 ? 'active' : ''}" data-size="${escHtml(size)}" aria-pressed="${i === 0 ? 'true' : 'false'}">${escHtml(size)}</button>`
+    chips.innerHTML = p.sizes.map((size) =>
+        `<button class="pd-size-chip" data-size="${escHtml(size)}" aria-pressed="false">${escHtml(size)}</button>`
     ).join('');
 
-    nameEl.textContent = p.sizes[0] || '—';
+    nameEl.textContent = 'Select a size';
     chips.querySelectorAll('.pd-size-chip').forEach(chip => {
         chip.addEventListener('click', () => {
             chips.querySelectorAll('.pd-size-chip').forEach(c => { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); });
@@ -753,15 +752,31 @@ function updateStockDisplay(p) {
     const buyBtn = $('pdBuyNow');
     const size = document.querySelector('.pd-size-chip.active')?.dataset.size || '';
     const color = document.querySelector('.pd-color-chip.active')?.dataset.color || '';
+    const hasSizeOptions = Array.isArray(p.sizes) && p.sizes.length > 0;
+    const hasColorOptions = Array.isArray(p.colors) && p.colors.length > 0;
+    const needsSize = hasSizeOptions && !size;
+    const needsColor = hasColorOptions && !color;
+    const variants = getVariantList(p);
+    const hasVariants = variants.length > 0;
     const variantStock = getVariantStock(p, size, color);
     const hasVariantStock = variantStock !== null;
     const available = hasVariantStock ? variantStock : getEffectiveStock(p);
     const optionLabel = [size, color].filter(Boolean).join(' / ');
     const suffix = (hasVariantStock && optionLabel) ? ` for ${optionLabel}` : '';
-    const variants = getVariantList(p);
     const variantTotal = variants.reduce((sum, v) => sum + (getVariantStockValue(v) || 0), 0);
-    const productAvailable = variants.length ? variantTotal > 0 : getEffectiveStock(p) > 0;
+    const productAvailable = hasVariants ? variantTotal > 0 : getEffectiveStock(p) > 0;
     const canBuy = productAvailable && available > 0;
+
+    if (hasVariants && (needsSize || needsColor)) {
+        stockEl.className = productAvailable ? 'pd-stock in-stock' : 'pd-stock out-of-stock';
+        const missing = [needsSize ? 'size' : '', needsColor ? 'color' : ''].filter(Boolean).join(' and ');
+        stockEl.innerHTML = productAvailable
+            ? `<i class="fas fa-hand-pointer"></i> Select ${missing} to see availability`
+            : `<i class="fas fa-times-circle"></i> Out of Stock`;
+        if (addBtn) addBtn.disabled = !productAvailable;
+        if (buyBtn) buyBtn.disabled = !productAvailable;
+        return;
+    }
 
     if (!canBuy) {
         stockEl.className = 'pd-stock out-of-stock';
@@ -775,6 +790,7 @@ function updateStockDisplay(p) {
     }
 
     if (addBtn) addBtn.disabled = !canBuy;
+    if (buyBtn) buyBtn.disabled = !canBuy;
     if (buyBtn) buyBtn.disabled = !canBuy;
 
     const input = $('pdQtyInput');
