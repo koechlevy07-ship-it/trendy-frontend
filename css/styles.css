@@ -2545,6 +2545,7 @@
     @media (max-width: 768px) {
         .sticky-header { padding-top: env(safe-area-inset-top, 0); }
         .sticky-header.scrolled { box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06); }
+        .page-hero { padding-top: calc(72px + env(safe-area-inset-top, 0px)) !important; }
 
         /* Mobile header action sizing */
         .header-actions { gap: 4px; }
