@@ -514,6 +514,7 @@
             padding: 0;
             opacity: 0;
             transition: opacity 0.3s ease;
+            overscroll-behavior: contain;
         }
         .search-overlay.open { display: flex; opacity: 1; }
 
@@ -542,8 +543,10 @@
             height: 100%;
             background: #FFFFFF;
             z-index: 10000;
-            padding: 24px 20px 30px;
+            padding: calc(20px + env(safe-area-inset-top, 0px)) 20px calc(24px + env(safe-area-inset-bottom, 0px));
             overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
             transform: translateX(-100%);
             transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
             box-shadow: 4px 0 40px rgba(0, 0, 0, 0.1);
