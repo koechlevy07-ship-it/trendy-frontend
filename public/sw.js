@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v53';
+const CACHE_VERSION = 'v54';
 const STATIC_CACHE = 'trendy-static-' + CACHE_VERSION;
 const DYNAMIC_CACHE = 'trendy-dynamic-' + CACHE_VERSION;
 const IMAGE_CACHE = 'trendy-images-' + CACHE_VERSION;
@@ -37,8 +37,8 @@ const SHELL_PRECACHE = [
     '/',
     '/index.html',
     '/css/styles.css?v=53',
-    '/js/image-utils.js?v=53',
-    '/js/app.js?v=53',
+    '/js/image-utils.js?v=54',
+    '/js/app.js?v=54',
     '/manifest.json',
     '/favicon.svg',
     '/404.html'
